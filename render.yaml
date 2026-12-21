@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: gize-electronics-testing
+    runtime: python
+    plan: free
+    buildCommand: python -m compileall -q backend create_database.py
+    startCommand: python -m backend.deploy_start
+    envVars:
+      - key: GIZE_API_HOST
+        value: "0.0.0.0"
+      - key: GIZE_COOKIE_SECURE
+        value: "true"

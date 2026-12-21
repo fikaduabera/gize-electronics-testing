@@ -1,4 +1,4 @@
-"""
+r"""
 Create the first Gize Electronics Super Administrator.
 
 Run from the project root:
@@ -102,32 +102,54 @@ def prompt_required(label, max_length=80):
         print(f"Please enter 1 to {max_length} characters.")
 
 
-def create_first_super_admin():
+def create_first_super_admin(first_name=None, last_name=None, username=None, password=None):
     database_check = check_database()
     if not database_check["success"]:
         raise RuntimeError("Database checks failed. Run py backend\\test_db.py first.")
 
-    print("GIZE ELECTRONICS - FIRST SUPER ADMINISTRATOR")
-    print("This creates the first staff account. Password input is hidden.")
-    print("Choose a unique username and keep the password private.\n")
+    supplied_values = (first_name, last_name, username, password)
 
-    first_name = prompt_required("First name: ")
-    last_name = prompt_required("Last name: ")
-    username = prompt_required("Username (letters, numbers, dot, underscore, hyphen): ", 40)
-    if not re.fullmatch(r"[A-Za-z0-9._-]{3,40}", username):
-        raise ValueError("Username must be 3-40 characters and use only letters, numbers, dot, underscore, or hyphen.")
+    if all(value is None for value in supplied_values):
+        print("GIZE ELECTRONICS - FIRST SUPER ADMINISTRATOR")
+        print("This creates the first staff account. Password input is hidden.")
+        print("Choose a unique username and keep the password private.\n")
 
-    while True:
-        password = getpass.getpass("New password (minimum 12 characters): ")
+        first_name = prompt_required("First name: ")
+        last_name = prompt_required("Last name: ")
+        username = prompt_required("Username (letters, numbers, dot, underscore, hyphen): ", 40)
+
+        if not re.fullmatch(r"[A-Za-z0-9._-]{3,40}", username):
+            raise ValueError("Username must be 3-40 characters and use only letters, numbers, dot, underscore, or hyphen.")
+
+        while True:
+            password = getpass.getpass("New password (minimum 12 characters): ")
+            problem = validate_password(password)
+            if problem:
+                print(problem)
+                continue
+            confirmation = getpass.getpass("Confirm password: ")
+            if password != confirmation:
+                print("Passwords do not match. Try again.")
+                continue
+            break
+    else:
+        if any(value is None for value in supplied_values):
+            raise ValueError("All four administrator details must be supplied.")
+
+        first_name = first_name.strip()
+        last_name = last_name.strip()
+        username = username.strip()
+
+        if not first_name or len(first_name) > 80:
+            raise ValueError("First name must contain 1-80 characters.")
+        if not last_name or len(last_name) > 80:
+            raise ValueError("Last name must contain 1-80 characters.")
+        if not re.fullmatch(r"[A-Za-z0-9._-]{3,40}", username):
+            raise ValueError("Username must be 3-40 characters and use only letters, numbers, dot, underscore, or hyphen.")
+
         problem = validate_password(password)
         if problem:
-            print(problem)
-            continue
-        confirmation = getpass.getpass("Confirm password: ")
-        if password != confirmation:
-            print("Passwords do not match. Try again.")
-            continue
-        break
+            raise ValueError(problem)
 
     password_hash = hash_password(password)
 

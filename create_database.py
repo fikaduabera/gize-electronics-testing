@@ -47,7 +47,13 @@ def locate_schema() -> Path:
 
 
 def create_database(schema_path: Path) -> Path:
-    database_path = schema_path.parent / DATABASE_NAME
+    configured_path = os.environ.get("GIZE_DB_PATH")
+    database_path = (
+        Path(configured_path).expanduser().resolve()
+        if configured_path
+        else (schema_path.parent / DATABASE_NAME).resolve()
+    )
+    database_path.parent.mkdir(parents=True, exist_ok=True)
 
     # Reserve the filename exclusively. This prevents accidentally replacing
     # an existing database, including one created between checks.
