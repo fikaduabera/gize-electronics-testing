@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071a35">
+<title>Payment Management | Gize Electronics</title>
+<link rel="stylesheet" href="/admin/assets/admin.css">
+<style>
+.payment-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}
+.payment-toolbar input,.payment-toolbar select,.payment-form input,.payment-form select,.payment-form textarea{border:1px solid #dfe6ef;border-radius:8px;padding:10px;font:inherit;font-size:12px;background:white;width:100%;box-sizing:border-box}
+.payment-card,.payment-form-card{background:white;border:1px solid #e5ebf3;border-radius:12px;padding:18px;margin-bottom:13px}
+.payment-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.payment-head h3{margin:0;color:#102440;font-size:14px}
+.payment-meta{font-size:11px;color:#8793a5;margin-top:6px}
+.payment-amount{font-weight:800;color:#102440}
+.payment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:15px 0}
+.payment-field label{display:block;font-size:11px;font-weight:700;color:#53647a;margin-bottom:6px}
+.payment-field.full{grid-column:1/-1}
+.payment-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.payment-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.payment-message{font-size:12px;margin:12px 0;color:#1769e0}
+.payment-empty{background:white;padding:28px;border-radius:12px;color:#718096;text-align:center}
+.payment-status{font-size:11px;font-weight:700;text-transform:uppercase}
+.payment-status.pending{color:#a66a00}
+.payment-status.verified{color:#16834a}
+.payment-status.rejected{color:#c0392b}
+.payment-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.payment-summary article{background:white;border:1px solid #e5ebf3;border-radius:10px;padding:15px}
+.payment-summary small{display:block;color:#8793a5;font-size:11px}
+.payment-summary strong{display:block;color:#102440;font-size:17px;margin-top:7px}
+@media(max-width:650px){.payment-grid,.payment-form,.payment-summary{grid-template-columns:1fr}.dash-body{padding:18px 12px}}
+</style>
+</head>
+<body class="dashboard-page">
+<aside class="sidebar" id="sidebar">
+    <a class="sidebar-brand" href="/admin/dashboard.html">
+        <span class="small-mark">G</span>
+        <span>GIZE<br><small>ELECTRONICS</small></span>
+    </a>
+
+    <div class="sidebar-label">MAIN MENU</div>
+
+    <a class="side-link " href="/admin/dashboard.html">
+        <span>▦</span> Overview
+    </a>
+
+    <a class="side-link " href="/admin/catalog.html">
+        <span>▣</span> Categories &amp; Brands
+    </a>
+
+    <a class="side-link " href="/admin/products.html">
+        <span>▣</span> Products
+    </a>
+
+    <a class="side-link " href="/admin/orders.html">
+        <span>▤</span> Orders
+    </a>
+
+    <a class="side-link active" href="/admin/payments.html">
+        <span>¤</span> Payments
+    </a>
+
+    <div class="sidebar-bottom">
+        <div class="sidebar-label">ACCOUNT</div>
+        <button id="logoutButton" class="side-logout">↪ Sign out</button>
+    </div>
+</aside>
+<main class="dashboard-content">
+<header class="dash-topbar">
+<button class="mobile-menu" id="mobileMenu" aria-label="Toggle menu">?</button>
+<div><div class="dash-top-title">Payment Management</div><div class="dash-date">Record and verify customer payments</div></div>
+<div class="profile-chip"><span class="avatar">G</span><span>Gize Staff</span></div>
+</header>
+<section class="dash-body">
+<div class="welcome-row">
+<div><p class="eyebrow blue">SALES MANAGEMENT</p><h1>Customer Payments</h1><p class="muted">Record full or partial payments and verify received money.</p></div>
+<button class="refresh-button" id="refreshButton">Refresh payments</button>
+</div>
+<div id="message" class="payment-message" role="status"></div>
+
+<div class="payment-summary">
+<article><small>Verified payments</small><strong id="verifiedTotal">ETB 0.00</strong></article>
+<article><small>Pending payments</small><strong id="pendingTotal">ETB 0.00</strong></article>
+<article><small>Payment records</small><strong id="paymentCount">0</strong></article>
+</div>
+
+<section class="payment-form-card">
+<h2 style="font-size:16px;color:#102440;margin-top:0">Outstanding customer orders</h2>
+<p class="muted" style="font-size:12px">Orders with an unpaid balance, including orders without payment records.</p>
+<div id="outstandingList"><div class="payment-empty">Loading outstanding orders...</div></div>
+</section>
+
+<section class="payment-form-card">
+<h2 style="font-size:16px;color:#102440;margin-top:0">Record a payment</h2>
+<p class="muted" style="font-size:12px">Payments are saved as pending until verified.</p>
+<form id="paymentForm" class="payment-form">
+<div class="payment-field full">
+<label for="orderSelect">Customer order</label>
+<select id="orderSelect" required><option value="">Loading orders...</option></select>
+</div>
+<div class="payment-field">
+<label for="amount">Amount (ETB)</label>
+<input id="amount" type="number" min="0.01" step="0.01" placeholder="e.g. 5000.00" required>
+</div>
+<div class="payment-field">
+<label for="method">Payment method</label>
+<select id="method" required>
+<option value="cash">Cash</option>
+<option value="bank_transfer">Bank transfer</option>
+<option value="mobile_banking">Mobile banking</option>
+<option value="other">Other</option>
+</select>
+</div>
+<div class="payment-field full">
+<label for="reference">Transaction reference (optional)</label>
+<input id="reference" maxlength="100" placeholder="Bank or mobile transaction reference">
+</div>
+<div class="payment-field full">
+<button class="refresh-button" type="submit" id="recordButton">Record payment</button>
+</div>
+</form>
+</section>
+
+<div class="payment-toolbar">
+<input id="searchInput" type="search" placeholder="Search order or customer">
+<select id="statusFilter">
+<option value="">All payment statuses</option>
+<option value="pending">Pending</option>
+<option value="verified">Verified</option>
+<option value="rejected">Rejected</option>
+</select>
+</div>
+<div id="paymentsList"><div class="payment-empty">Loading payments...</div></div>
+<footer class="dash-footer">Gize Electronics - Technology for Everyone</footer>
+</section>
+</main>
+<script>
+const list=document.getElementById('paymentsList');
+const message=document.getElementById('message');
+let payments=[];
+let orders=[];
+let outstandingOrders=[];
+const money=value=>'ETB '+(Number(value||0)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function statusLabel(s){return s==='verified'?'Verified':s==='rejected'?'Rejected':'Pending';}
+function render(){
+ const term=document.getElementById('searchInput').value.toLowerCase();
+ const status=document.getElementById('statusFilter').value;
+ const filtered=payments.filter(p=>(!status||p.payment_status===status)&&(!term||String(p.order_reference).toLowerCase().includes(term)||String(p.customer_name_snapshot).toLowerCase().includes(term)||String(p.customer_phone_snapshot).includes(term)));
+ if(!filtered.length){list.innerHTML='<div class="payment-empty">No matching payment records.</div>';return;}
+ list.innerHTML=filtered.map(p=>{
+  const actions=p.payment_status==='pending'?'<div class="payment-actions"><button class="table-action" data-verify="'+p.payment_id+'" data-status="verified">Verify payment</button><button class="table-action" data-verify="'+p.payment_id+'" data-status="rejected">Reject payment</button></div>':'';
+  return '<article class="payment-card"><div class="payment-head"><div><h3>'+esc(p.order_reference)+'</h3><div class="payment-meta">'+esc(p.customer_name_snapshot)+' - '+esc(p.customer_phone_snapshot)+'</div><div class="payment-meta">Method: '+esc(p.payment_method)+' | Reference: '+esc(p.transaction_reference||'Not supplied')+'</div></div><div><div class="payment-amount">'+money(p.amount)+'</div><div class="payment-status '+esc(p.payment_status)+'">'+statusLabel(p.payment_status)+'</div></div></div><div class="payment-grid"><div><div class="payment-meta">Order total</div><strong>'+money(p.grand_total)+'</strong></div><div><div class="payment-meta">Verified so far</div><strong>'+money(p.verified_total)+'</strong></div><div><div class="payment-meta">Pending amount</div><strong>'+money(p.pending_total)+'</strong></div><div><div class="payment-meta">Outstanding balance</div><strong>'+money(p.outstanding_minor_units)+'</strong></div></div><div class="payment-meta">Recorded: '+esc(p.created_at)+'</div>'+actions+'</article>';
+ }).join('');
+}
+function renderOutstanding(){
+ const container=document.getElementById('outstandingList');
+ if(!outstandingOrders.length){
+  container.innerHTML='<div class="payment-empty">No outstanding customer balances.</div>';
+  return;
+ }
+ container.innerHTML=outstandingOrders.map(o=>
+  '<article class="payment-card"><div class="payment-head"><div><h3>'+esc(o.order_reference)+'</h3><div class="payment-meta">'+esc(o.customer_name_snapshot)+' - '+esc(o.customer_phone_snapshot)+'</div><div class="payment-meta">Order status: '+esc(o.order_status)+'</div></div><div><div class="payment-amount">'+money(o.outstanding_minor_units)+'</div><div class="payment-status pending">Outstanding</div></div></div><div class="payment-grid"><div><div class="payment-meta">Order total</div><strong>'+money(o.grand_total)+'</strong></div><div><div class="payment-meta">Verified payments</div><strong>'+money(o.verified_total)+'</strong></div><div><div class="payment-meta">Pending payments</div><strong>'+money(o.pending_total)+'</strong></div></div><div class="payment-actions"><button class="table-action" data-outstanding-order="'+o.order_id+'">Record a payment</button></div></article>'
+ ).join('');
+}
+async function loadOutstanding(){
+ const response=await fetch('/api/admin/payments/outstanding',{credentials:'same-origin'});
+ const data=await response.json();
+ if(!response.ok)throw new Error(data.error||'Could not load outstanding orders.');
+ outstandingOrders=data.items||[];
+ renderOutstanding();
+}
+async function loadOrders(){
+ const response=await fetch('/api/admin/orders',{credentials:'same-origin'});
+ const data=await response.json();
+ if(!response.ok)throw new Error(data.error||'Could not load orders.');
+ orders=data.items||[];
+ const select=document.getElementById('orderSelect');
+ const eligible=orders.filter(o=>o.order_status!=='cancelled');
+ select.innerHTML='<option value="">Select customer order</option>'+eligible.map(o=>'<option value="'+o.order_id+'">'+esc(o.order_reference)+' - '+esc(o.customer_name)+' - '+money(o.grand_total_minor_units)+'</option>').join('');
+}
+async function loadPayments(){
+ message.textContent='Loading payments...';
+ try{
+  const response=await fetch('/api/admin/payments',{credentials:'same-origin'});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Could not load payments.');
+  payments=data.items||[];
+  const verified=payments.reduce((sum,p)=>sum+(p.payment_status==='verified'?Number(p.amount):0),0);
+  const pending=payments.reduce((sum,p)=>sum+(p.payment_status==='pending'?Number(p.amount):0),0);
+  document.getElementById('verifiedTotal').textContent=money(verified);
+  document.getElementById('pendingTotal').textContent=money(pending);
+  document.getElementById('paymentCount').textContent=payments.length;
+  render();
+  message.textContent='Loaded '+payments.length+' payment record(s).';
+ }catch(error){message.textContent=error.message;list.innerHTML='<div class="payment-empty">Unable to load payments. Please sign in again or refresh.</div>';}
+}
+document.getElementById('paymentForm').addEventListener('submit',async event=>{
+ event.preventDefault();
+ const orderId=Number(document.getElementById('orderSelect').value);
+ const amountEtb=Number(document.getElementById('amount').value);
+ if(!orderId||!Number.isFinite(amountEtb)||amountEtb<=0){message.textContent='Choose an order and enter a valid amount.';return;}
+ const amountMinor=Math.round(amountEtb*100);
+ if(!confirm('Record '+money(amountMinor)+' as a pending payment?'))return;
+ const button=document.getElementById('recordButton');button.disabled=true;
+ try{
+  const response=await fetch('/api/admin/payments',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({order_id:orderId,amount_minor_units:amountMinor,payment_method:document.getElementById('method').value,transaction_reference:document.getElementById('reference').value.trim()})});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Could not record payment.');
+  message.textContent='Payment recorded as pending. Payment ID: '+data.payment_id;
+  document.getElementById('paymentForm').reset();
+  await loadPayments();
+  await loadOutstanding();
+ }catch(error){message.textContent=error.message;}
+ finally{button.disabled=false;}
+});
+list.addEventListener('click',async event=>{
+ const button=event.target.closest('[data-verify]');
+ if(!button)return;
+ const id=Number(button.dataset.verify);
+ const next=button.dataset.status;
+ const payment=payments.find(p=>Number(p.payment_id)===id);
+ if(!payment)return;
+ const notes=prompt('Optional verification notes:','');
+ if(notes===null)return;
+ if(!confirm('Are you sure you want to '+next+' payment '+id+'?'))return;
+ button.disabled=true;
+ try{
+  const response=await fetch('/api/admin/payments/'+id+'/verify',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({payment_status:next,notes})});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Could not update payment.');
+  message.textContent='Payment '+next+' successfully.';
+  await loadPayments();
+  await loadOutstanding();
+ }catch(error){message.textContent=error.message;button.disabled=false;}
+});
+document.getElementById('outstandingList').addEventListener('click',event=>{
+ const button=event.target.closest('[data-outstanding-order]');
+ if(!button)return;
+ const order=outstandingOrders.find(o=>String(o.order_id)===button.dataset.outstandingOrder);
+ if(!order)return;
+ document.getElementById('orderSelect').value=String(order.order_id);
+ document.getElementById('amount').value=(Number(order.outstanding_minor_units)/100).toFixed(2);
+ document.getElementById('paymentForm').scrollIntoView({behavior:'smooth',block:'center'});
+});
+document.getElementById('searchInput').addEventListener('input',render);
+document.getElementById('statusFilter').addEventListener('change',render);
+document.getElementById('refreshButton').addEventListener('click',()=>{Promise.all([loadPayments(),loadOrders(),loadOutstanding()]).catch(e=>message.textContent=e.message);});
+document.getElementById('mobileMenu').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('open'));
+document.getElementById('logoutButton').addEventListener('click',async()=>{
+ await fetch('/api/admin/logout',{method:'POST',credentials:'same-origin'});
+ window.location.href='/admin/login.html';
+});
+Promise.all([loadOrders(),loadPayments(),loadOutstanding()]).catch(error=>message.textContent=error.message);
+</script>
+</body>
+</html>

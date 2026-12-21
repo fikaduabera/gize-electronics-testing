@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071a35">
+  <title>Administrator Login | Gize Electronics</title>
+  <link rel="stylesheet" href="/admin/assets/admin.css">
+  <script defer src="/admin/assets/login.js"></script>
+</head>
+<body class="auth-page">
+  <main class="auth-shell">
+    <section class="brand-panel">
+      <div class="brand-mark" aria-hidden="true">G</div>
+      <p class="eyebrow" data-en="GIZE ELECTRONICS" data-am="ጊዜ ኤሌክትሮኒክስ">GIZE ELECTRONICS</p>
+      <h1 data-en="Technology for Everyone." data-am="ቴክኖሎጂ ለሁሉም።">Technology for Everyone.</h1>
+      <p class="brand-copy" data-en="A smarter way to manage your electronics business." data-am="የኤሌክትሮኒክስ ንግድዎን በቀላሉ ያስተዳድሩ።">A smarter way to manage your electronics business.</p>
+      <div class="brand-footer">GIZE ELECTRONICS <span>•</span> GILGEL BELES</div>
+    </section>
+
+    <section class="form-panel">
+      <div class="form-top">
+        <div class="small-brand"><span class="small-mark">G</span><span>GIZE ELECTRONICS</span></div>
+        <button class="language-button" id="languageToggle" type="button" aria-label="Change language">አማርኛ</button>
+      </div>
+      <div class="form-content">
+        <p class="eyebrow blue" data-en="ADMINISTRATION" data-am="አስተዳደር">ADMINISTRATION</p>
+        <h2 data-en="Welcome back" data-am="እንኳን ደህና መጡ">Welcome back</h2>
+        <p class="muted" data-en="Sign in to manage your store." data-am="ሱቅዎን ለማስተዳደር ይግቡ።">Sign in to manage your store.</p>
+
+        <form id="loginForm" autocomplete="on">
+          <label for="username" data-en="Username" data-am="የተጠቃሚ ስም">Username</label>
+          <input id="username" name="username" type="text" autocomplete="username" required minlength="3" maxlength="40" placeholder="Enter your username">
+          <label for="password" data-en="Password" data-am="የይለፍ ቃል">Password</label>
+          <div class="password-wrap">
+            <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password">
+            <button id="togglePassword" class="show-password" type="button" data-en="Show" data-am="አሳይ">Show</button>
+          </div>
+          <p id="loginMessage" class="message" role="alert" aria-live="polite"></p>
+          <button id="loginButton" class="primary-button" type="submit">
+            <span data-en="Sign in securely" data-am="በደህና ይግቡ">Sign in securely</span><span aria-hidden="true">→</span>
+          </button>
+        </form>
+        <p class="security-note"><span aria-hidden="true">●</span> <span data-en="Authorized staff only" data-am="ለተፈቀደላቸው ሰራተኞች ብቻ">Authorized staff only</span></p>
+      </div>
+      <footer class="form-footer">© <span id="year"></span> Gize Electronics</footer>
+    </section>
+  </main>
+</body>
+</html>

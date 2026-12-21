@@ -1,0 +1,64 @@
+﻿<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Products | Gize Electronics</title><link rel="stylesheet" href="/admin/assets/admin.css"><script defer src="/admin/assets/products.js"></script></head><body class="dashboard-page">
+<aside class="sidebar" id="sidebar">
+    <a class="sidebar-brand" href="/admin/dashboard.html">
+        <span class="small-mark">G</span>
+        <span>GIZE<br><small>ELECTRONICS</small></span>
+    </a>
+
+    <div class="sidebar-label">MAIN MENU</div>
+
+    <a class="side-link " href="/admin/dashboard.html">
+        <span>â–¦</span> Overview
+    </a>
+
+    <a class="side-link " href="/admin/catalog.html">
+        <span>â–£</span> Categories &amp; Brands
+    </a>
+
+    <a class="side-link active" href="/admin/products.html">
+        <span>â–£</span> Products
+    </a>
+
+    <a class="side-link " href="/admin/orders.html">
+        <span>â–¤</span> Orders
+    </a>
+
+    <a class="side-link " href="/admin/payments.html">
+        <span>Â¤</span> Payments
+    </a>
+
+    <div class="sidebar-bottom">
+        <div class="sidebar-label">ACCOUNT</div>
+        <button id="logoutButton" class="side-logout">â†ª Sign out</button>
+    </div>
+</aside>
+<main class="dashboard-content"><header class="dash-topbar"><button class="mobile-menu" id="mobileMenu">â˜°</button><div><div class="dash-top-title">Product management</div><div class="dash-date">Create and maintain your store catalogue</div></div><div class="profile-chip">Gize Electronics</div></header><section class="dash-body"><div class="welcome-row"><div><p class="eyebrow blue">PRODUCT CATALOG</p><h1>Products</h1><p class="muted">Add products, set ETB prices and record opening stock.</p></div><button class="refresh-button" id="refreshButton">â†» Refresh</button></div><div id="notice" class="load-error" hidden role="alert"></div>
+<div class="panel product-form-panel"><div class="panel-heading"><div><h2 id="formTitle">Add a product</h2><p>Fields marked * are required. Prices are entered in Ethiopian Birr (ETB).</p></div></div>
+<form id="productForm" class="catalog-form product-form"><input id="productId" type="hidden"><div class="product-fields">
+<div><label>SKU *</label><input id="sku" required maxlength="80" placeholder="e.g. GIZE-PHONE-001"></div>
+<div><label>Product name (English) *</label><input id="nameEn" required maxlength="180" placeholder="e.g. Samsung Galaxy A15"></div>
+<div><label>Product name (Amharic)</label><input id="nameAm" placeholder="á‹¨áˆáˆ­á‰µ áˆµáˆ"></div>
+<div><label>Category *</label><select id="category" required></select></div>
+<div><label>Brand</label><select id="brand"><option value="">No brand</option></select></div>
+<div><label>Model number</label><input id="model" maxlength="120" placeholder="e.g. SM-A155F"></div>
+<div><label>Selling price (ETB) *</label><input id="price" type="number" min="0.01" step="0.01" required placeholder="e.g. 12500"></div>
+<div><label>Purchase cost (ETB)</label><input id="cost" type="number" min="0" step="0.01" placeholder="Optional; restricted to admins"></div>
+<div><label>Warranty (months)</label><input id="warranty" type="number" min="0" max="1200" value="0"></div>
+<div><label>Opening stock *</label><input id="stock" type="number" min="0" step="1" value="0"></div>
+<div><label>Minimum stock alert</label><input id="minimum" type="number" min="0" step="1" value="0"></div>
+<div class="check-fields"><label><input id="featured" type="checkbox"> Featured product</label><label><input id="active" type="checkbox" checked> Active</label></div>
+<div class="span-two"><label>Description (English)</label><textarea id="descEn" rows="3"></textarea></div><div class="span-two"><label>Description (Amharic)</label><textarea id="descAm" rows="3"></textarea></div>
+</div><div class="product-image-manager">
+<div class="image-manager-heading">
+<div>
+<label for="productImages">Product images</label>
+<p class="muted">Upload up to five JPEG, PNG or WebP images. Maximum 5 MB each.</p>
+</div>
+<span id="imageCount">0 / 5 images</span>
+</div>
+<input id="productImages" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+<div id="imagePreview" class="product-image-grid"></div>
+<p id="imageHelp" class="muted">Save the product first, then upload images.</p>
+</div><div class="form-actions"><button class="refresh-button" type="submit" id="saveProduct">Save product</button><button class="refresh-button" type="button" id="clearProduct">Clear form</button></div></form></div>
+<section class="panel product-list-panel"><div class="panel-heading"><div><h2>Product catalogue</h2><p>Products currently stored in your database.</p></div><input id="searchProducts" class="catalog-search" placeholder="Search SKU, name or model"></div><div class="table-wrap"><table><thead><tr><th>Product</th><th>SKU</th><th>Category / Brand</th><th>Price</th><th>Available</th><th>Status</th><th>Action</th></tr></thead><tbody id="productRows"><tr><td colspan="7">Loadingâ€¦</td></tr></tbody></table></div></section>
+</section></main></body></html>

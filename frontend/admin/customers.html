@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071a35">
+<title>Customer Management | Gize Electronics</title>
+<link rel="stylesheet" href="/admin/assets/admin.css">
+<style>
+.customer-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}
+.customer-toolbar input{border:1px solid #dfe6ef;border-radius:8px;padding:11px;font:inherit;font-size:13px;background:white;min-width:240px;flex:1}
+.customer-layout{display:grid;grid-template-columns:minmax(260px, .9fr) minmax(0,1.5fr);gap:18px;align-items:start}
+.customer-list,.customer-panel{background:white;border:1px solid #e5ebf3;border-radius:12px;padding:16px}
+.customer-row{padding:14px;border:1px solid #e8edf4;border-radius:9px;margin-bottom:9px;cursor:pointer}
+.customer-row:hover,.customer-row.selected{border-color:#1769e0;background:#f5f9ff}
+.customer-row h3,.customer-panel h2{margin:0;color:#102440;font-size:14px}
+.customer-meta{font-size:11px;color:#8793a5;margin-top:5px;line-height:1.6}
+.customer-status{display:inline-block;border-radius:20px;padding:4px 9px;font-size:10px;background:#edf3fa;color:#53647a;margin-top:7px}
+.payment-status{display:inline-block;border-radius:20px;padding:4px 9px;font-size:10px;margin:7px 4px 0 0}
+.payment-status.paid{background:#e5f7ed;color:#187647}
+.payment-status.partial{background:#fff3d9;color:#946200}
+.payment-status.unpaid{background:#fdeaea;color:#b42318}
+.customer-section{border-top:1px solid #e9eef5;margin-top:17px;padding-top:15px}
+.customer-section h3{font-size:13px;color:#102440;margin:0 0 10px}
+.customer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.customer-stat{background:#f6f8fb;border-radius:9px;padding:12px}
+.customer-stat strong{display:block;font-size:17px;color:#102440}
+.customer-stat span{font-size:10px;color:#8793a5}
+.customer-order{border:1px solid #e8edf4;border-radius:9px;padding:12px;margin:8px 0}
+.customer-order-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.customer-order strong{font-size:12px;color:#102440}
+.customer-order small{font-size:10px;color:#8793a5}
+.customer-order-total{font-weight:800;color:#102440;font-size:12px}
+.customer-message{font-size:12px;color:#1769e0;margin:12px 0}
+.customer-empty{padding:25px;text-align:center;color:#8793a5;font-size:12px}
+.customer-address,.customer-note{font-size:12px;color:#53647a;line-height:1.7;padding:9px 0;border-bottom:1px solid #eef1f5}
+.customer-back{display:none;margin-bottom:12px}
+@media(max-width:850px){.customer-layout{grid-template-columns:1fr}.customer-panel{min-height:180px}}
+@media(max-width:600px){.dash-body{padding:18px 12px}.customer-grid{grid-template-columns:1fr}.customer-back{display:inline-block}}
+</style>
+</head>
+<body class="dashboard-page">
+<aside class="sidebar" id="sidebar">
+<a class="sidebar-brand" href="/admin/dashboard.html"><span class="small-mark">G</span><span>GIZE<br><small>ELECTRONICS</small></span></a>
+<div class="sidebar-label">MAIN MENU</div>
+<a class="side-link" href="/admin/dashboard.html"><span>▦</span> Overview</a>
+<a class="side-link" href="/admin/catalog.html"><span>▣</span> Categories &amp; Brands</a>
+<a class="side-link" href="/admin/products.html"><span>▣</span> Products</a>
+<a class="side-link" href="/admin/orders.html"><span>▤</span> Orders</a>
+<a class="side-link" href="/admin/customers.html"><span>♙</span> Customers</a>
+<a class="side-link" href="/admin/payments.html"><span>¤</span> Payments</a>
+<div class="sidebar-bottom"><div class="sidebar-label">ACCOUNT</div><button id="logoutButton" class="side-logout">↪ Sign out</button></div>
+</aside>
+<main class="dashboard-content">
+<header class="dash-topbar">
+<button class="mobile-menu" id="mobileMenu" aria-label="Toggle menu">☰</button>
+<div><div class="dash-top-title">Customer Management</div><div class="dash-date">Customer records and purchase history</div></div>
+<div class="profile-chip"><span class="avatar">G</span><span id="staffName">Gize Staff</span></div>
+</header>
+<section class="dash-body">
+<div class="welcome-row">
+<div><p class="eyebrow blue">SALES MANAGEMENT</p><h1>Customers</h1><p class="muted">Search customers and review their order history.</p></div>
+<button class="refresh-button" id="refreshButton">↻ Refresh</button>
+</div>
+<div id="message" class="customer-message" role="status">Loading customers...</div>
+<div class="customer-toolbar"><input id="searchInput" type="search" placeholder="Search name, phone or email"></div>
+<div class="customer-layout">
+<section class="customer-list"><h2>Customer directory</h2><div class="customer-meta" id="customerCount">Loading...</div><div id="customerList" style="margin-top:13px"><div class="customer-empty">Loading customers...</div></div></section>
+<section class="customer-panel" id="customerDetails"><div class="customer-empty">Select a customer to view their profile and order history.</div></section>
+</div>
+<footer class="dash-footer">Gize Electronics - Technology for Everyone</footer>
+</section>
+</main>
+<script>
+const customerList=document.getElementById('customerList');
+const details=document.getElementById('customerDetails');
+const message=document.getElementById('message');
+let customers=[];
+let selectedId=null;
+const money=value=>'ETB '+(Number(value||0)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const statuses={active:'Active',inactive:'Inactive',blocked:'Blocked'};
+const orderStatuses={pending:'Pending',confirmed:'Confirmed',processing:'Processing',ready_for_pickup:'Ready for pickup',out_for_delivery:'Out for delivery',completed:'Completed',cancelled:'Cancelled'};
+function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderCustomers(){
+ const term=document.getElementById('searchInput').value.trim().toLowerCase();
+ const filtered=customers.filter(c=>[c.first_name,c.last_name,c.phone,c.email].some(v=>String(v||'').toLowerCase().includes(term)));
+ document.getElementById('customerCount').textContent=filtered.length+' customer(s)';
+ if(!filtered.length){customerList.innerHTML='<div class="customer-empty">No customers found.</div>';return;}
+ customerList.innerHTML=filtered.map(c=>'<article class="customer-row '+(String(c.customer_id)===String(selectedId)?'selected':'')+'" data-customer="'+c.customer_id+'"><h3>'+esc(c.first_name)+' '+esc(c.last_name)+'</h3><div class="customer-meta">'+esc(c.phone)+'<br>'+esc(c.email||'No email')+'</div><span class="customer-status">'+esc(statuses[c.customer_status]||c.customer_status)+'</span><br><span class="payment-status '+(c.payment_status_label==='Fully paid'?'paid':c.payment_status_label==='Partially paid'?'partial':'unpaid')+'">'+esc(c.payment_status_label||'Financial access unavailable')+'</span>'+(c.payment_status_label?'<div class="customer-meta">Outstanding: '+money(c.outstanding_minor_units)+'</div>':'')+'<div class="customer-meta">'+Number(c.order_count||0)+' order(s)</div></article>').join('');
+}
+async function loadCustomers(){
+ message.textContent='Loading customers...';
+ try{
+  const q=document.getElementById('searchInput').value.trim();
+  const response=await fetch('/api/admin/customers?q='+encodeURIComponent(q),{credentials:'same-origin'});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Could not load customers.');
+  customers=data.items||[];
+  renderCustomers();
+  message.textContent='Loaded '+customers.length+' customer(s).';
+  if(selectedId&&!customers.some(c=>String(c.customer_id)===String(selectedId))){selectedId=null;details.innerHTML='<div class="customer-empty">Select a customer to view details.</div>';}
+ }catch(error){message.textContent=error.message;customerList.innerHTML='<div class="customer-empty">Unable to load customers. Please sign in again or refresh.</div>';}
+}
+async function loadCustomer(id){
+ selectedId=id;renderCustomers();
+ details.innerHTML='<div class="customer-empty">Loading customer profile...</div>';
+ try{
+  const response=await fetch('/api/admin/customers/'+encodeURIComponent(id),{credentials:'same-origin'});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Could not load customer.');
+  const c=data.customer;
+  const orders=data.orders||[];
+  const activeOrders=orders.filter(o=>o.order_status!=='cancelled');
+  const orderValue=activeOrders.reduce((sum,o)=>sum+Number(o.grand_total||0),0);
+  const completed=orders.filter(o=>o.order_status==='completed').length;
+  const addresses=(data.addresses||[]).map(a=>'<div class="customer-address"><strong>'+esc(a.address_label||'Address')+'</strong>'+(a.is_default?' · Default':'')+'<br>'+[a.region,a.zone,a.town_city,a.woreda,a.kebele,a.detailed_location].filter(Boolean).map(esc).join(', ')+'</div>').join('')||'<div class="customer-meta">No saved addresses.</div>';
+  const notes=(data.notes||[]).map(n=>'<div class="customer-note">'+esc(n.note_text)+'<br><small>'+esc(n.created_at)+'</small></div>').join('')||'<div class="customer-meta">No staff notes.</div>';
+  const orderHtml=orders.map(o=>'<article class="customer-order"><div class="customer-order-head"><strong>'+esc(o.order_reference)+'</strong><span class="customer-order-total">'+money(o.grand_total)+'</span></div><div class="customer-meta">'+esc(orderStatuses[o.order_status]||o.order_status)+' · '+esc(o.fulfilment_method)+' · '+esc(o.created_at)+'</div></article>').join('')||'<div class="customer-meta">No orders found for this customer.</div>';
+  const financial=data.payment_summary;
+  const financialHtml=financial
+   ? '<div class="customer-section"><h3>Financial summary</h3><div class="customer-grid"><div class="customer-stat"><strong>'+money(financial.order_total)+'</strong><span>Non-cancelled order value</span></div><div class="customer-stat"><strong>'+money(financial.verified_total)+'</strong><span>Verified payments received</span></div><div class="customer-stat"><strong>'+money(financial.pending_total)+'</strong><span>Pending payments</span></div><div class="customer-stat"><strong>'+money(financial.outstanding_minor_units)+'</strong><span>Outstanding balance</span></div></div><p class="customer-meta">Only verified payments reduce the outstanding balance.</p></div>'
+   : '<div class="customer-section"><h3>Financial summary</h3><p class="customer-meta">Financial information is not available for your staff account.</p></div>';
+  const payments=data.payment_history||[];
+  const paymentHtml='<div class="customer-section"><h3>Payment history</h3>'+
+   (payments.length ? payments.map(p=>'<article class="customer-order"><div class="customer-order-head"><strong>'+esc(p.order_reference)+'</strong><span class="customer-order-total">'+money(p.amount)+'</span></div><div class="customer-meta">Status: '+esc(p.payment_status)+' ? Method: '+esc(p.payment_method)+'</div><div class="customer-meta">Date: '+esc(p.payment_date||p.created_at||'Not provided')+'</div>'+(p.transaction_reference?'<div class="customer-meta">Reference: '+esc(p.transaction_reference)+'</div>':'')+(p.verification_notes?'<div class="customer-meta">Notes: '+esc(p.verification_notes)+'</div>':'')+'</article>').join('') : '<p class="customer-meta">No payment records found for this customer.</p>')+
+   '</div>';
+  details.innerHTML='<button class="table-action customer-back" id="backToCustomers">← Customer list</button><h2>'+esc(c.first_name)+' '+esc(c.last_name)+'</h2><div class="customer-meta">Customer ID: '+esc(c.customer_id)+' · Joined: '+esc(c.created_at)+'</div><span class="customer-status">'+esc(statuses[c.customer_status]||c.customer_status)+'</span><div class="customer-section"><h3>Contact information</h3><div class="customer-meta">Phone: '+esc(c.phone)+'<br>Email: '+esc(c.email||'Not provided')+'<br>Preferred language: '+esc(c.preferred_language||'en')+'</div></div><div class="customer-section"><h3>Customer profile</h3><button type="button" class="table-action" id="editCustomerButton">Edit details</button><form id="customerEditForm" hidden style="margin-top:12px"><div class="customer-grid"><label>First name<input id="editFirstName" required maxlength="100" value="'+esc(c.first_name)+'" style="display:block;width:100%;padding:9px;margin:5px 0 12px;box-sizing:border-box"></label><label>Last name<input id="editLastName" maxlength="100" value="'+esc(c.last_name)+'" style="display:block;width:100%;padding:9px;margin:5px 0 12px;box-sizing:border-box"></label><label>Phone<input id="editPhone" required value="'+esc(c.phone)+'" style="display:block;width:100%;padding:9px;margin:5px 0 12px;box-sizing:border-box"></label><label>Email<input id="editEmail" type="email" value="'+esc(c.email||'')+'" style="display:block;width:100%;padding:9px;margin:5px 0 12px;box-sizing:border-box"></label><label>Preferred language<select id="editLanguage" style="display:block;width:100%;padding:9px;margin:5px 0 12px;box-sizing:border-box"><option value="en" '+(c.preferred_language==='en'?'selected':'')+'>English</option><option value="am" '+(c.preferred_language==='am'?'selected':'')+'>Amharic</option></select></label><label>Customer status<select id="editStatus" style="display:block;width:100%;padding:9px;margin:5px 0 12px;box-sizing:border-box"><option value="active" '+(c.customer_status==='active'?'selected':'')+'>Active</option><option value="inactive" '+(c.customer_status==='inactive'?'selected':'')+'>Inactive</option></select></label></div><button type="submit" class="refresh-button">Save changes</button> <button type="button" class="table-action" id="cancelCustomerEdit">Cancel</button></form></div><div class="customer-section"><h3>Order overview</h3><div class="customer-grid"><div class="customer-stat"><strong>'+orders.length+'</strong><span>Orders listed</span></div><div class="customer-stat"><strong>'+completed+'</strong><span>Completed orders</span></div><div class="customer-stat"><strong>'+money(orderValue)+'</strong><span>Non-cancelled order value</span></div><div class="customer-stat"><strong>'+orders.filter(o=>o.order_status!=='cancelled'&&o.order_status!=='completed').length+'</strong><span>Open orders</span></div></div><p class="customer-meta">Order value is not the same as money received. Check Payment Management for verified payments and outstanding balances.</p></div>'+financialHtml+paymentHtml+'<div class="customer-section"><h3>Order history</h3>'+orderHtml+'</div><div class="customer-section"><h3>Saved addresses</h3>'+addresses+'</div><div class="customer-section"><h3>Staff notes</h3>'+notes+'</div>';
+  const back=document.getElementById('backToCustomers');
+  if(back)back.addEventListener('click',()=>{selectedId=null;renderCustomers();details.innerHTML='<div class="customer-empty">Select a customer to view their profile and order history.</div>';});
+
+  const editButton=document.getElementById('editCustomerButton');
+  const editForm=document.getElementById('customerEditForm');
+  const cancelEdit=document.getElementById('cancelCustomerEdit');
+
+  if(editButton&&editForm){
+   editButton.addEventListener('click',()=>{
+    editForm.hidden=!editForm.hidden;
+    editButton.textContent=editForm.hidden?'Edit details':'Close editor';
+   });
+
+   cancelEdit.addEventListener('click',()=>{
+    editForm.hidden=true;
+    editButton.textContent='Edit details';
+   });
+
+   editForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const saveButton=editForm.querySelector('button[type="submit"]');
+    saveButton.disabled=true;
+    saveButton.textContent='Saving...';
+
+    try{
+     const response=await fetch('/api/admin/customers/'+encodeURIComponent(id),{
+      method:'PUT',
+      credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+       first_name:document.getElementById('editFirstName').value.trim(),
+       last_name:document.getElementById('editLastName').value.trim(),
+       phone:document.getElementById('editPhone').value.trim(),
+       email:document.getElementById('editEmail').value.trim()||null,
+       preferred_language:document.getElementById('editLanguage').value,
+       customer_status:document.getElementById('editStatus').value
+      })
+     });
+
+     const result=await response.json();
+     if(!response.ok)throw new Error(result.error||'Could not update customer.');
+
+     await loadCustomers();
+     await loadCustomer(id);
+     message.textContent='Customer profile updated successfully.';
+    }catch(error){
+     message.textContent=error.message;
+     saveButton.disabled=false;
+     saveButton.textContent='Save changes';
+    }
+   });
+  }
+ }catch(error){details.innerHTML='<div class="customer-empty">'+esc(error.message)+'</div>';}
+}
+customerList.addEventListener('click',event=>{const row=event.target.closest('[data-customer]');if(row)loadCustomer(row.dataset.customer);});
+let searchTimer;
+document.getElementById('searchInput').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(loadCustomers,250);});
+document.getElementById('refreshButton').addEventListener('click',loadCustomers);
+document.getElementById('mobileMenu').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('sidebar-open'));
+document.getElementById('logoutButton').addEventListener('click',async()=>{if(!confirm('Sign out of Gize Electronics admin?'))return;try{await fetch('/api/admin/logout',{method:'POST',credentials:'same-origin'});}catch(e){}window.location.href='/admin/login.html';});
+loadCustomers();
+</script>
+</body>
+</html>

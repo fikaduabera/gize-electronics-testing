@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071a35">
+<title>Order Management | Gize Electronics</title>
+<link rel="stylesheet" href="/admin/assets/admin.css">
+<style>
+.order-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}
+.order-toolbar input,.order-toolbar select{border:1px solid #dfe6ef;border-radius:8px;padding:10px;font:inherit;font-size:12px;background:white}
+.order-card{background:white;border:1px solid #e5ebf3;border-radius:12px;padding:18px;margin-bottom:13px}
+.order-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.order-head h3{margin:0;color:#102440;font-size:14px}
+.order-meta{font-size:11px;color:#8793a5;margin-top:6px}
+.order-total{font-weight:800;color:#102440}
+.order-items{font-size:12px;color:#53647a;line-height:1.8;margin:15px 0}
+.order-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.order-actions select{border:1px solid #dfe6ef;border-radius:7px;padding:8px;font-size:11px}
+.order-message{font-size:12px;margin:12px 0;color:#1769e0}
+.empty-state{background:white;padding:28px;border-radius:12px;color:#718096;text-align:center}
+@media(max-width:600px){.dash-body{padding:18px 12px}}
+</style>
+</head>
+<body class="dashboard-page">
+<aside class="sidebar" id="sidebar">
+    <a class="sidebar-brand" href="/admin/dashboard.html">
+        <span class="small-mark">G</span>
+        <span>GIZE<br><small>ELECTRONICS</small></span>
+    </a>
+
+    <div class="sidebar-label">MAIN MENU</div>
+
+    <a class="side-link " href="/admin/dashboard.html">
+        <span>▦</span> Overview
+    </a>
+
+    <a class="side-link " href="/admin/catalog.html">
+        <span>▣</span> Categories &amp; Brands
+    </a>
+
+    <a class="side-link " href="/admin/products.html">
+        <span>▣</span> Products
+    </a>
+
+    <a class="side-link active" href="/admin/orders.html">
+        <span>▤</span> Orders
+    </a>
+
+    <a class="side-link " href="/admin/payments.html">
+        <span>¤</span> Payments
+    </a>
+
+    <div class="sidebar-bottom">
+        <div class="sidebar-label">ACCOUNT</div>
+        <button id="logoutButton" class="side-logout">↪ Sign out</button>
+    </div>
+</aside>
+<main class="dashboard-content">
+<header class="dash-topbar">
+<button class="mobile-menu" id="mobileMenu" aria-label="Toggle menu">?</button>
+<div><div class="dash-top-title">Order Management</div><div class="dash-date">View and manage customer orders</div></div>
+<div class="profile-chip"><span class="avatar">G</span><span id="staffName">Gize Staff</span></div>
+</header>
+<section class="dash-body">
+<div class="welcome-row">
+<div><p class="eyebrow blue">SALES MANAGEMENT</p><h1>Customer Orders</h1><p class="muted">Review orders and update their progress.</p></div>
+<button class="refresh-button" id="refreshButton">? Refresh orders</button>
+</div>
+<div id="message" class="order-message" role="status"></div>
+<div class="order-toolbar">
+<input id="searchInput" type="search" placeholder="Search reference or customer">
+<select id="statusFilter">
+<option value="">All statuses</option>
+<option value="pending">Pending</option>
+<option value="confirmed">Confirmed</option>
+<option value="processing">Processing</option>
+<option value="ready_for_pickup">Ready for pickup</option>
+<option value="completed">Completed</option>
+<option value="cancelled">Cancelled</option>
+</select>
+</div>
+<div id="ordersList"><div class="empty-state">Loading orders...</div></div>
+<footer class="dash-footer">Gize Electronics ? Technology for Everyone</footer>
+</section>
+</main>
+<script>
+const list=document.getElementById('ordersList');
+const message=document.getElementById('message');
+let orders=[];
+const money=value=>'ETB '+(Number(value||0)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const labels={pending:'Pending',confirmed:'Confirmed',processing:'Processing',ready_for_pickup:'Ready for pickup',completed:'Completed',cancelled:'Cancelled'};
+function escapeHTML(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function render(){
+ const term=document.getElementById('searchInput').value.toLowerCase();
+ const status=document.getElementById('statusFilter').value;
+ const filtered=orders.filter(o=>(!status||o.order_status===status)&&(!term||String(o.order_reference).toLowerCase().includes(term)||String(o.customer_name).toLowerCase().includes(term)||String(o.customer_phone).includes(term)));
+ if(!filtered.length){list.innerHTML='<div class="empty-state">No matching orders found.</div>';return;}
+ list.innerHTML=filtered.map(o=>{
+  const options={pending:['confirmed','cancelled'],confirmed:['processing','cancelled'],processing:['ready_for_pickup','cancelled'],ready_for_pickup:['completed','cancelled']}[o.order_status]||[];
+  const items=(o.items||[]).map(i=>'<div>'+escapeHTML(i.product_name_snapshot)+' ? '+escapeHTML(i.model_snapshot||'')+' ? '+i.quantity+' ? '+money(i.line_total)+'</div>').join('');
+  const action=options.length?'<div class="order-actions"><select id="status-'+o.order_id+'">'+options.map(s=>'<option value="'+s+'">'+labels[s]+'</option>').join('')+'</select><button class="table-action" data-update="'+o.order_id+'">Update status</button></div>':'<div class="order-meta">No further status changes available.</div>';
+  return '<article class="order-card"><div class="order-head"><div><h3>'+escapeHTML(o.order_reference)+'</h3><div class="order-meta">'+escapeHTML(o.customer_name)+' ? '+escapeHTML(o.customer_phone)+'</div><div class="order-meta">'+escapeHTML(o.fulfilment_method)+' ? '+escapeHTML(o.created_at)+'</div></div><div><div class="order-total">'+money(o.grand_total_minor_units)+'</div><div class="order-meta">Status: '+(labels[o.order_status]||escapeHTML(o.order_status))+'</div></div></div><div class="order-items">'+items+'</div>'+action+'</article>';
+ }).join('');
+}
+async function loadOrders(){
+ message.textContent='Loading orders...';
+ try{
+  const response=await fetch('/api/admin/orders',{credentials:'same-origin'});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Could not load orders.');
+  orders=data.items||[];
+  render();message.textContent='Loaded '+orders.length+' order(s).';
+ }catch(error){message.textContent=error.message;list.innerHTML='<div class="empty-state">Unable to load orders. Please sign in again or refresh.</div>';}
+}
+list.addEventListener('click',async event=>{
+ const button=event.target.closest('[data-update]');
+ if(!button)return;
+ const id=button.dataset.update;
+ const select=document.getElementById('status-'+id);
+ const next=select.value;
+ const order=orders.find(o=>String(o.order_id)===id);
+ if(!order)return;
+ const warning=next==='cancelled'?' This releases the reserved stock.':next==='completed'?' This records the pickup and deducts stock.':'';
+ if(!confirm('Change order '+order.order_reference+' from '+order.order_status+' to '+next+'?'+warning))return;
+ button.disabled=true;
+ try{
+  const response=await fetch('/api/admin/orders/'+id+'/status',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({order_status:next})});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Status update failed.');
+  message.textContent='Order '+data.order_reference+' updated to '+data.order_status+'.';
+  await loadOrders();
+ }catch(error){message.textContent=error.message;button.disabled=false;}
+});
+document.getElementById('refreshButton').addEventListener('click',loadOrders);
+document.getElementById('searchInput').addEventListener('input',render);
+document.getElementById('statusFilter').addEventListener('change',render);
+document.getElementById('mobileMenu').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('sidebar-open'));
+document.getElementById('logoutButton').addEventListener('click',async()=>{
+ if(!confirm('Sign out of Gize Electronics admin?'))return;
+ try{await fetch('/api/admin/logout',{method:'POST',credentials:'same-origin'});}catch(e){}
+ window.location.href='/admin/login.html';
+});
+loadOrders();
+</script>
+</body>
+</html>

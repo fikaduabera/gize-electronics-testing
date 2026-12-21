@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Product Details | Gize Electronics</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f4f7fb;color:#17243a}
+header{background:#101d35;color:white;padding:18px 6%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+header a{color:white;text-decoration:none;margin-left:18px}
+.logo{font-size:23px;font-weight:bold;color:#55a5ff}
+main{max-width:1100px;margin:35px auto;padding:20px}
+.breadcrumb{margin-bottom:20px;color:#64748b}
+.product{background:white;border-radius:14px;padding:30px;display:grid;grid-template-columns:1fr 1fr;gap:35px;box-shadow:0 5px 25px #10204010}
+.image{min-height:330px;background:#edf3fa;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#8293a8;font-size:18px;text-align:center;padding:20px}
+h1{font-size:30px;margin:5px 0 12px}
+.muted{color:#64748b}
+.price{font-size:28px;font-weight:bold;color:#1264d8;margin:22px 0}
+.stock{color:#16834b;font-weight:bold}
+.details{line-height:1.9}
+.quantity{display:flex;align-items:center;gap:12px;margin:22px 0}
+.quantity button{width:38px;height:38px;border:1px solid #ccd5e1;background:white;border-radius:7px;font-size:20px;cursor:pointer}
+.quantity input{width:55px;padding:10px;text-align:center;border:1px solid #ccd5e1;border-radius:7px}
+.actions{display:flex;gap:12px;flex-wrap:wrap}
+.btn{border:0;border-radius:8px;padding:14px 22px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block}
+.cart{background:#1264d8;color:white}
+.whatsapp{background:#168b50;color:white}
+.section{background:white;margin-top:22px;padding:25px;border-radius:12px}
+.spec{color:#64748b}
+footer{text-align:center;padding:30px;color:#64748b}
+@media(max-width:700px){.product{grid-template-columns:1fr;padding:18px}header{padding:16px}header a{margin-left:8px}main{padding:12px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">GIZE ELECTRONICS</div>
+ <nav><a href="/">Home</a><a href="/#products">Products</a><a href="/#about">About Us</a><a href="/#contact">Contact</a></nav>
+</header>
+<main>
+ <div class="breadcrumb"><a href="/">Home</a> / Product Details</div>
+ <div id="message">Loading product details...</div>
+ <div id="content" hidden>
+  <section class="product">
+   <div class="image" id="image">Product image will appear here</div>
+   <div>
+    <p class="muted" id="brand"></p>
+    <h1 id="name"></h1>
+    <p class="muted" id="model"></p>
+    <div class="price" id="price"></div>
+    <p class="stock" id="stock"></p>
+    <div class="details">
+     <p><strong>SKU:</strong> <span id="sku"></span></p>
+     <p><strong>Warranty:</strong> <span id="warranty"></span></p>
+    </div>
+    <div class="quantity">
+     <strong>Quantity:</strong>
+     <button id="minus" type="button">?</button>
+     <input id="qty" type="number" min="1" value="1">
+     <button id="plus" type="button">+</button>
+    </div>
+    <div class="actions">
+     <button class="btn cart" id="addCart" type="button">Add to Cart</button>
+     <a class="btn whatsapp" id="whatsapp" target="_blank" rel="noopener">Ask on WhatsApp</a>
+    </div>
+    <p id="cartMessage" class="muted"></p>
+   </div>
+  </section>
+  <section class="section">
+   <h2>Product Description</h2>
+   <p id="description" class="muted">No description available yet.</p>
+  </section>
+  <section class="section">
+   <h2>Specifications</h2>
+   <div id="specifications" class="spec">Specifications will appear here when available.</div>
+  </section>
+ </div>
+</main>
+<footer>Gize Electronics | Technology for Everyone | Gilgel Beles, Ethiopia</footer>
+<script>
+const params=new URLSearchParams(window.location.search);
+const id=params.get('id');
+const message=document.getElementById('message');
+const content=document.getElementById('content');
+let product=null;
+
+async function loadProduct(){
+ if(!id||!/^\d+$/.test(id)){message.textContent='Invalid product address.';return;}
+ try{
+  const response=await fetch('/api/products/'+encodeURIComponent(id));
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Product could not be loaded.');
+  product=data.item;
+  document.title=product.product_name_en+' | Gize Electronics';
+  document.getElementById('name').textContent=product.product_name_en;
+  document.getElementById('brand').textContent=product.brand_name||'';
+  document.getElementById('model').textContent='Model: '+(product.model_number||'Not specified');
+  document.getElementById('sku').textContent=product.sku||'';
+  document.getElementById('price').textContent='ETB '+(Number(product.selling_price_minor_units)/100).toLocaleString('en-US',{minimumFractionDigits:2});
+  document.getElementById('stock').textContent=product.available_quantity+' available in stock';
+  document.getElementById('warranty').textContent=(product.warranty_months||0)+' months';
+  document.getElementById('description').textContent=product.description_en||'No description available yet.';
+  const images=product.images||[];
+  if(images.length&&images[0].image_path){
+   const img=document.createElement('img');
+   img.src=images[0].image_path;
+   img.alt=product.product_name_en;
+   img.style='max-width:100%;max-height:320px;object-fit:contain';
+   document.getElementById('image').textContent='';
+   document.getElementById('image').appendChild(img);
+  }
+  const specs=document.getElementById('specifications');
+  if(product.specifications&&product.specifications.length){
+   specs.textContent='';
+   product.specifications.forEach(s=>{
+    const p=document.createElement('p');
+    p.textContent=(s.specification_name_en||'Specification')+': '+s.specification_value+(s.unit?' '+s.unit:'');
+    specs.appendChild(p);
+   });
+  }
+  document.getElementById('qty').max=product.available_quantity;
+  document.getElementById('whatsapp').href='https://wa.me/251900611294?text='+encodeURIComponent('Hello Gize Electronics, I am interested in '+product.product_name_en+' ('+product.model_number+').');
+  if(product.available_quantity<1){
+   document.getElementById('stock').textContent='Currently out of stock';
+   document.getElementById('addCart').disabled=true;
+  }
+  message.hidden=true;
+  content.hidden=false;
+ }catch(error){message.textContent=error.message;}
+}
+
+document.getElementById('minus').addEventListener('click',()=>{
+ const q=document.getElementById('qty');
+ q.value=Math.max(1,(Number(q.value)||1)-1);
+});
+document.getElementById('plus').addEventListener('click',()=>{
+ const q=document.getElementById('qty');
+ q.value=Math.min(product?product.available_quantity:1,(Number(q.value)||1)+1);
+});
+document.getElementById('addCart').addEventListener('click',()=>{
+ const qty=document.getElementById('qty');
+ const amount=Number(qty.value);
+ if(!product||!Number.isInteger(amount)||amount<1||amount>product.available_quantity){
+  document.getElementById('cartMessage').textContent='Please enter a valid quantity within available stock.';
+  return;
+ }
+ let cart=[];
+ try{cart=JSON.parse(localStorage.getItem('gize_cart')||'[]');}catch(e){cart=[];}
+ const existing=cart.find(item=>item.product_id===product.product_id);
+ const total=amount+(existing?existing.quantity:0);
+ if(total>product.available_quantity){
+  document.getElementById('cartMessage').textContent='Your cart quantity would exceed available stock.';
+  return;
+ }
+ if(existing)existing.quantity=total;
+ else cart.push({product_id:product.product_id,product_name:product.product_name_en,price_minor_units:product.selling_price_minor_units,quantity:amount});
+ localStorage.setItem('gize_cart',JSON.stringify(cart));
+ document.getElementById('cartMessage').textContent='Added to cart successfully.';
+});
+loadProduct();
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Confirmation | Gize Electronics</title>
+<style>
+body{margin:0;background:#f3f6fb;color:#17233b;font-family:Arial,sans-serif}
+header{background:#101c35;color:white;padding:22px 6%;font-size:22px;font-weight:bold}
+main{max-width:650px;margin:55px auto;padding:0 18px}
+.panel{background:white;padding:35px;border-radius:14px;box-shadow:0 5px 25px #15294a12;text-align:center}
+.check{font-size:48px;color:#16834a}
+h1{margin:12px 0}
+p{line-height:1.6;color:#68758b}
+.reference{background:#f3f6fb;padding:16px;border-radius:8px;margin:24px 0}
+.reference strong{display:block;font-size:20px;color:#1769e0;margin-top:8px;overflow-wrap:anywhere}
+.total{font-size:22px;font-weight:bold;color:#101c35}
+a.button{display:inline-block;margin-top:22px;background:#1769e0;color:white;text-decoration:none;padding:14px 25px;border-radius:8px;font-weight:bold}
+.error{color:#a32222}
+</style>
+</head>
+<body>
+<header>GIZE ELECTRONICS</header>
+<main>
+<section class="panel" id="confirmation">
+<div class="check">?</div>
+<h1>Thank you for your order!</h1>
+<p>Your pickup order has been received. Our team will contact you to confirm the order.</p>
+<div class="reference">
+<p>YOUR ORDER REFERENCE</p>
+<strong id="reference">Loading...</strong>
+</div>
+<p>Order status: <strong>Pending</strong></p>
+<p class="total" id="total"></p>
+<p>Payment has not been recorded. Payment arrangements will be confirmed separately.</p>
+<a class="button" href="/">Continue shopping</a>
+</section>
+</main>
+<script>
+(function(){
+ const params=new URLSearchParams(location.search);
+ const ref=params.get('ref');
+ const box=document.getElementById('confirmation');
+ let order=null;
+ try{order=JSON.parse(sessionStorage.getItem('gize_last_order')||'null')}catch(e){}
+ if(!ref||!order||order.order_reference!==ref){
+   box.innerHTML='<h1>Order confirmation unavailable</h1><p class="error">We could not find the order details in this browser session. Please contact Gize Electronics with your order reference if your order was submitted.</p><a class="button" href="/">Return to home</a>';
+   return;
+ }
+ document.getElementById('reference').textContent=order.order_reference;
+ document.getElementById('total').textContent='Total: '+new Intl.NumberFormat('en-ET',{style:'currency',currency:'ETB'}).format(order.grand_total_minor_units/100);
+})();
+</script>
+</body>
+</html>

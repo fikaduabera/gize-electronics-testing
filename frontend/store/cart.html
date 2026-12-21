@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shopping Cart | Gize Electronics</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7fb;color:#17243a;font-family:Arial,sans-serif}
+header{background:#101d35;color:white;padding:20px 6%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.logo{font-size:22px;font-weight:bold;color:#55a5ff}
+header a{color:white;text-decoration:none;margin-left:18px}
+main{max-width:1000px;margin:35px auto;padding:20px}
+h1{margin-bottom:8px}
+.muted{color:#64748b}
+.cart-item{background:white;border-radius:10px;padding:22px;margin:15px 0;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;box-shadow:0 3px 15px #1020400d}
+.item-info{flex:1;min-width:180px}
+.item-info h3{margin:0 0 8px}
+.price{font-weight:bold;color:#1264d8}
+.controls{display:flex;align-items:center;gap:9px}
+.controls button{width:34px;height:34px;border:1px solid #ccd5e1;background:white;border-radius:6px;cursor:pointer;font-size:18px}
+.controls input{width:50px;text-align:center;padding:8px;border:1px solid #ccd5e1;border-radius:6px}
+.remove{border:0;background:#fff0f0;color:#c62828;padding:10px 14px;border-radius:6px;cursor:pointer}
+.summary{background:white;border-radius:10px;padding:24px;margin-top:25px;max-width:420px;margin-left:auto;box-shadow:0 3px 15px #1020400d}
+.total{font-size:23px;font-weight:bold;color:#1264d8}
+.btn{display:inline-block;padding:14px 20px;border-radius:7px;text-decoration:none;font-weight:bold;margin-top:15px}
+.checkout{background:#1264d8;color:white}
+.continue{background:#eaf1fb;color:#174b8c;margin-left:8px}
+.empty{background:white;padding:35px;text-align:center;border-radius:10px}
+footer{text-align:center;padding:30px;color:#64748b}
+@media(max-width:600px){main{padding:14px}.cart-item{align-items:flex-start}.summary{max-width:none}.continue{margin-left:0}}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">GIZE ELECTRONICS</div>
+ <nav><a href="/">Home</a><a href="/#products">Products</a><a href="/store/cart.html">Cart</a></nav>
+</header>
+<main>
+ <h1>Shopping Cart</h1>
+ <p class="muted">Review your selected products before checkout.</p>
+ <div id="cartItems"></div>
+ <div id="summary" class="summary" hidden>
+  <p>Items: <strong id="itemCount">0</strong></p>
+  <p>Subtotal</p>
+  <div class="total" id="subtotal">ETB 0.00</div>
+  <p class="muted">Delivery charges, if applicable, will be confirmed at checkout.</p>
+  <a class="btn checkout" href="/store/checkout.html">Proceed to Checkout</a>
+  <a class="btn continue" href="/">Continue Shopping</a>
+ </div>
+</main>
+<footer>Gize Electronics | Technology for Everyone | Gilgel Beles, Ethiopia</footer>
+<script>
+const itemsBox=document.getElementById('cartItems');
+let cart=[];
+
+function money(value){
+ return 'ETB '+(Number(value)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+function save(){
+ localStorage.setItem('gize_cart',JSON.stringify(cart));
+ render();
+}
+
+function render(){
+ itemsBox.textContent='';
+ if(!cart.length){
+  const empty=document.createElement('div');
+  empty.className='empty';
+  empty.innerHTML='<h2>Your cart is empty</h2><p class="muted">You have not added any products yet.</p><a class="btn checkout" href="/">Browse Products</a>';
+  itemsBox.appendChild(empty);
+  document.getElementById('summary').hidden=true;
+  return;
+ }
+
+ let subtotal=0;
+ let count=0;
+
+ cart.forEach((item,index)=>{
+  const quantity=Math.max(1,Number(item.quantity)||1);
+  const price=Number(item.price_minor_units)||0;
+  subtotal+=price*quantity;
+  count+=quantity;
+
+  const card=document.createElement('article');
+  card.className='cart-item';
+
+  const info=document.createElement('div');
+  info.className='item-info';
+  const name=document.createElement('h3');
+  name.textContent=item.product_name||'Product';
+  const priceText=document.createElement('p');
+  priceText.className='price';
+  priceText.textContent=money(price)+' each';
+  const line=document.createElement('p');
+  line.className='muted';
+  line.textContent='Line total: '+money(price*quantity);
+  info.append(name,priceText,line);
+
+  const controls=document.createElement('div');
+  controls.className='controls';
+
+  const minus=document.createElement('button');
+  minus.textContent='?';
+  minus.type='button';
+  minus.setAttribute('aria-label','Decrease quantity');
+  minus.onclick=()=>{if(item.quantity>1){item.quantity--;save();}};
+
+  const number=document.createElement('input');
+  number.type='number';
+  number.min='1';
+  number.max='99';
+  number.value=quantity;
+  number.setAttribute('aria-label','Product quantity');
+  number.onchange=()=>{
+   const value=Number(number.value);
+   if(!Number.isInteger(value)||value<1||value>99){number.value=item.quantity;return;}
+   item.quantity=value;
+   save();
+  };
+
+  const plus=document.createElement('button');
+  plus.textContent='+';
+  plus.type='button';
+  plus.setAttribute('aria-label','Increase quantity');
+  plus.onclick=()=>{if(item.quantity<99){item.quantity++;save();}};
+
+  controls.append(minus,number,plus);
+
+  const remove=document.createElement('button');
+  remove.className='remove';
+  remove.textContent='Remove';
+  remove.type='button';
+  remove.onclick=()=>{
+   cart.splice(index,1);
+   save();
+  };
+
+  card.append(info,controls,remove);
+  itemsBox.appendChild(card);
+ });
+
+ document.getElementById('itemCount').textContent=count;
+ document.getElementById('subtotal').textContent=money(subtotal);
+ document.getElementById('summary').hidden=false;
+}
+
+try{
+ const saved=JSON.parse(localStorage.getItem('gize_cart')||'[]');
+ if(Array.isArray(saved))cart=saved.filter(item=>item&&Number.isInteger(Number(item.product_id))&&Number(item.product_id)>0&&Number.isFinite(Number(item.price_minor_units))&&Number(item.price_minor_units)>=0&&Number.isInteger(Number(item.quantity))&&Number(item.quantity)>0);
+}catch(error){cart=[];}
+
+render();
+</script>
+</body>
+</html>
