@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -9,6 +9,7 @@
 body{margin:0;font-family:Arial,sans-serif;background:#f4f7fb;color:#17243a}
 header{background:#101d35;color:white;padding:18px 6%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
 header a{color:white;text-decoration:none;margin-left:18px}
+#cartCount{background:#16a765;color:white;border-radius:12px;padding:2px 7px;font-size:12px}
 .logo{font-size:23px;font-weight:bold;color:#55a5ff}
 main{max-width:1100px;margin:35px auto;padding:20px}
 .breadcrumb{margin-bottom:20px;color:#64748b}
@@ -35,7 +36,7 @@ footer{text-align:center;padding:30px;color:#64748b}
 <body>
 <header>
  <div class="logo">GIZE ELECTRONICS</div>
- <nav><a href="/">Home</a><a href="/#products">Products</a><a href="/#about">About Us</a><a href="/#contact">Contact</a></nav>
+ <nav><a href="/">Home</a><a href="/#products">Products</a><a href="/#about">About Us</a><a href="/#contact">Contact</a><a href="/store/cart.html" id="cartLink">Cart (<span id="cartCount">0</span>)</a></nav>
 </header>
 <main>
  <div class="breadcrumb"><a href="/">Home</a> / Product Details</div>
@@ -78,6 +79,15 @@ footer{text-align:center;padding:30px;color:#64748b}
 </main>
 <footer>Gize Electronics | Technology for Everyone | Gilgel Beles, Ethiopia</footer>
 <script>
+function updateCartCount(){
+ let count=0;
+ try{
+  const cart=JSON.parse(localStorage.getItem('gize_cart')||'[]');
+  if(Array.isArray(cart))count=cart.reduce((sum,item)=>sum+(Number(item.quantity)||0),0);
+ }catch(e){}
+ const badge=document.getElementById('cartCount');
+ if(badge)badge.textContent=count;
+}
 const params=new URLSearchParams(window.location.search);
 const id=params.get('id');
 const message=document.getElementById('message');
@@ -155,8 +165,11 @@ document.getElementById('addCart').addEventListener('click',()=>{
  if(existing)existing.quantity=total;
  else cart.push({product_id:product.product_id,product_name:product.product_name_en,price_minor_units:product.selling_price_minor_units,quantity:amount});
  localStorage.setItem('gize_cart',JSON.stringify(cart));
+  updateCartCount();
  document.getElementById('cartMessage').textContent='Added to cart successfully.';
 });
+updateCartCount();
+window.addEventListener("storage",updateCartCount);
 loadProduct();
 </script>
 </body>

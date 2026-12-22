@@ -14,6 +14,7 @@ header{background:var(--navy);color:white;padding:17px 5%;display:flex;align-ite
 nav{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
 nav a{color:white;text-decoration:none;font-weight:600}
 nav a:hover{color:#78b5ff}
+#cartCount{background:#16a765;color:white;border-radius:12px;padding:2px 7px;font-size:12px}
 .hero{padding:75px 7%;background:linear-gradient(120deg,#101d36,#174c94);color:white}
 .hero h1{font-size:clamp(34px,5vw,58px);max-width:650px;margin:0 0 15px}
 .hero p{font-size:18px;color:#d8e5fa;line-height:1.7}
@@ -50,7 +51,8 @@ footer a{color:white}
 <a href="#products">Products</a>
 <a href="#about">About Us</a>
 <a href="#contact">Contact Us</a>
-<a href="/store/track-order.html">Track Order</a>
+<a href="/store/cart.html" id="cartLink">Cart (<span id="cartCount">0</span>)</a>
+ <a href="/store/track-order.html">Track Order</a>
 </nav>
 </header>
 
@@ -106,6 +108,15 @@ Phone / WhatsApp: +251 900 611 294<br>
 <a class="whatsapp" href="https://wa.me/251900611294" target="_blank" rel="noopener" style="position:fixed;right:18px;bottom:18px;box-shadow:0 3px 14px #0003">WhatsApp</a>
 
 <script>
+function updateCartCount(){
+ let count=0;
+ try{
+  const cart=JSON.parse(localStorage.getItem('gize_cart')||'[]');
+  if(Array.isArray(cart))count=cart.reduce((sum,item)=>sum+(Number(item.quantity)||0),0);
+ }catch(e){}
+ const badge=document.getElementById('cartCount');
+ if(badge)badge.textContent=count;
+}
 async function loadCategories(){
  const box=document.getElementById('categories');
  try{
@@ -161,8 +172,11 @@ async function loadProducts(){
  }catch(e){box.innerHTML='<div class="empty">Products could not be loaded. Please refresh the page.</div>';}
 }
 document.getElementById('search').addEventListener('keydown',e=>{if(e.key==='Enter')loadProducts();});
+updateCartCount();
+window.addEventListener("storage",updateCartCount);
 loadCategories();
 loadProducts();
 </script>
 </body>
 </html>
+
