@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,44 +16,47 @@
     <div class="sidebar-label">MAIN MENU</div>
 
     <a class="side-link active" href="/admin/dashboard.html">
-        <span>▦</span> Overview
+        <span>&#9635;</span> Overview
     </a>
 
     <a class="side-link " href="/admin/catalog.html">
-        <span>▣</span> Categories &amp; Brands
+        <span>&#9638;</span> Categories &amp; Brands
     </a>
 
     <a class="side-link " href="/admin/products.html">
-        <span>▣</span> Products
+        <span>&#9632;</span> Products
     </a>
 
     <a class="side-link " href="/admin/orders.html">
-        <span>▤</span> Orders
+        <span>&#9776;</span> Orders
+    </a>
+    <a class="side-link " href="/admin/customers.html">
+        <span>&#9823;</span> Customers
     </a>
 
     <a class="side-link " href="/admin/payments.html">
-        <span>¤</span> Payments
+        <span>&#9670;</span> Payments
     </a>
 
     <div class="sidebar-bottom">
         <div class="sidebar-label">ACCOUNT</div>
-        <button id="logoutButton" class="side-logout">↪ Sign out</button>
+        <button id="logoutButton" class="side-logout">â†ª Sign out</button>
     </div>
 </aside>
   <main class="dashboard-content">
     <header class="dash-topbar">
-      <button class="mobile-menu" id="mobileMenu" aria-label="Toggle menu">☰</button>
+      <button class="mobile-menu" id="mobileMenu" aria-label="Toggle menu">â˜°</button>
       <div><div class="dash-top-title">Dashboard overview</div><div class="dash-date" id="todayLabel"></div></div>
-      <div class="profile-chip"><span class="avatar">G</span><span id="staffName">Loading…</span></div>
+      <div class="profile-chip"><span class="avatar">G</span><span id="staffName">Loadingâ€¦</span></div>
     </header>
     <section class="dash-body">
-      <div class="welcome-row"><div><p class="eyebrow blue">STORE SUMMARY</p><h1>Good to see you, <span id="firstName">Administrator</span>.</h1><p class="muted">Here is what is happening at Gize Electronics.</p></div><button id="refreshButton" class="refresh-button">↻ Refresh data</button></div>
+      <div class="welcome-row"><div><p class="eyebrow blue">STORE SUMMARY</p><h1>Good to see you, <span id="firstName">Administrator</span>.</h1><p class="muted">Here is what is happening at Gize Electronics.</p></div><button id="refreshButton" class="refresh-button">â†» Refresh data</button></div>
       <div id="loadError" class="load-error" role="alert" hidden></div>
       <section class="stat-grid" aria-label="Store summary">
-        <article class="stat-card"><div class="stat-top"><span>Total products</span><span class="stat-icon blue-icon">▣</span></div><strong id="productsValue">—</strong><small>Active catalog products</small></article>
-        <article class="stat-card"><div class="stat-top"><span>Orders</span><span class="stat-icon purple-icon">▤</span></div><strong id="ordersValue">—</strong><small>All recorded orders</small></article>
-        <article class="stat-card"><div class="stat-top"><span>Customers</span><span class="stat-icon green-icon">♙</span></div><strong id="customersValue">—</strong><small>Registered customer records</small></article>
-        <article class="stat-card"><div class="stat-top"><span>Low stock</span><span class="stat-icon orange-icon">!</span></div><strong id="stockValue">—</strong><small>Items at or below stock threshold</small></article>
+        <article class="stat-card"><div class="stat-top"><span>Total products</span><span class="stat-icon blue-icon">â–£</span></div><strong id="productsValue">â€”</strong><small>Active catalog products</small></article>
+        <article class="stat-card"><div class="stat-top"><span>Orders</span><span class="stat-icon purple-icon">â–¤</span></div><strong id="ordersValue">â€”</strong><small>All recorded orders</small></article>
+        <article class="stat-card"><div class="stat-top"><span>Customers</span><span class="stat-icon green-icon">â™™</span></div><strong id="customersValue">â€”</strong><small>Registered customer records</small></article>
+        <article class="stat-card"><div class="stat-top"><span>Low stock</span><span class="stat-icon orange-icon">!</span></div><strong id="stockValue">â€”</strong><small>Items at or below stock threshold</small></article>
       </section>
       <section id="financialOverview" style="margin-top:24px">
         <div class="panel-heading" style="margin-bottom:14px">
@@ -77,10 +80,11 @@
         </div>
       </section>
       <section class="lower-grid">
-        <article class="panel"><div class="panel-heading"><div><h2>Order overview</h2><p>Current order status counts</p></div><span class="panel-symbol">▤</span></div><div id="orderStatuses" class="status-list"><p class="muted">Loading order information…</p></div></article>
-        <article class="panel"><div class="panel-heading"><div><h2>Store information</h2><p>Connected database summary</p></div><span class="panel-symbol">⌂</span></div><div class="info-list"><div><span>Categories</span><strong id="categoriesValue">—</strong></div><div><span>Sales recorded</span><strong id="salesValue">Not available</strong></div></div><p class="fine-print" id="salesNote">Sales totals are not the same as verified payments.</p></article>
+        <article class="panel"><div class="panel-heading"><div><h2>Order overview</h2><p>Current order status counts</p></div><span class="panel-symbol">â–¤</span></div><div id="orderStatuses" class="status-list"><p class="muted">Loading order informationâ€¦</p></div></article>
+        <article class="panel"><div class="panel-heading"><div><h2>Store information</h2><p>Connected database summary</p></div><span class="panel-symbol">âŒ‚</span></div><div class="info-list"><div><span>Categories</span><strong id="categoriesValue">â€”</strong></div><div><span>Sales recorded</span><strong id="salesValue">Not available</strong></div></div><p class="fine-print" id="salesNote">Sales totals are not the same as verified payments.</p></article>
       </section>
-      <footer class="dash-footer">Gize Electronics · Technology for Everyone</footer>
+      <footer class="dash-footer">Gize Electronics Â· Technology for Everyone</footer>
     </section>
   </main>
 </body></html>
+
