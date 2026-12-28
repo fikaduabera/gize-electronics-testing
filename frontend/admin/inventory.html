@@ -1,0 +1,343 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Inventory | Gize Electronics</title>
+    <link rel="stylesheet" href="/admin/assets/admin.css">
+    <script defer src="/admin/assets/inventory.js"></script>
+</head>
+
+<body class="dashboard-page">
+
+<aside class="sidebar" id="sidebar">
+    <a class="sidebar-brand" href="/admin/dashboard.html">
+        <span class="small-mark">G</span>
+        <span>GIZE<br><small>ELECTRONICS</small></span>
+    </a>
+
+    <div class="sidebar-label">MAIN MENU</div>
+
+    <a class="side-link" href="/admin/dashboard.html">
+        <span>&#9635;</span> Overview
+    </a>
+
+    <a class="side-link" href="/admin/catalog.html">
+        <span>&#9638;</span> Categories &amp; Brands
+    </a>
+
+    <a class="side-link" href="/admin/products.html">
+        <span>&#9632;</span> Products
+    </a>
+
+    <a class="side-link active" href="/admin/inventory.html">
+        <span>&#9633;</span> Inventory
+    </a>
+
+    <a class="side-link" href="/admin/orders.html">
+        <span>&#9776;</span> Orders
+    </a>
+
+    <a class="side-link" href="/admin/customers.html">
+        <span>&#9823;</span> Customers
+    </a>
+
+    <a class="side-link" href="/admin/payments.html">
+        <span>&#9670;</span> Payments
+    </a>
+
+    <div class="sidebar-bottom">
+        <div class="sidebar-label">ACCOUNT</div>
+        <button id="logoutButton" class="side-logout">
+            &#8617; Sign out
+        </button>
+    </div>
+</aside>
+
+<main class="dashboard-content">
+
+    <header class="dash-topbar">
+        <button class="mobile-menu" id="mobileMenu">&#9776;</button>
+
+        <div>
+            <div class="dash-top-title">Inventory management</div>
+            <div class="dash-date">
+                Monitor stock levels and record stock movements
+            </div>
+        </div>
+
+        <div class="profile-chip">Gize Electronics</div>
+    </header>
+
+    <section class="dash-body">
+
+        <!-- PAGE HEADER -->
+
+        <div class="welcome-row">
+            <div>
+                <p class="eyebrow blue">STOCK MANAGEMENT</p>
+                <h1>Inventory</h1>
+                <p class="muted">
+                    Monitor physical stock, reserved quantities and available stock.
+                </p>
+            </div>
+
+            <button class="refresh-button" id="refreshButton" type="button">
+                &#8635; Refresh
+            </button>
+        </div>
+
+        <div id="notice" class="load-error" hidden role="alert"></div>
+
+        <!-- STOCK OVERVIEW -->
+
+        <section class="stat-grid" id="inventoryStats">
+
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span>Physical stock</span>
+                    <span class="stat-icon blue-icon">&#9632;</span>
+                </div>
+                <strong id="totalPhysical">0</strong>
+                <small>Total units currently in inventory</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span>Reserved stock</span>
+                    <span class="stat-icon purple-icon">&#128230;</span>
+                </div>
+                <strong id="totalReserved">0</strong>
+                <small>Units reserved for orders</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span>Available stock</span>
+                    <span class="stat-icon green-icon">&#10003;</span>
+                </div>
+                <strong id="totalAvailable">0</strong>
+                <small>Units available for sale</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span>Low-stock products</span>
+                    <span class="stat-icon orange-icon">&#9888;</span>
+                </div>
+                <strong id="lowStockCount">0</strong>
+                <small>Products at or below minimum stock</small>
+            </div>
+
+        </section>
+
+        <!-- INVENTORY TABLE -->
+
+        <section class="panel product-list-panel" style="margin-top:18px">
+
+            <div class="panel-heading">
+                <div>
+                    <h2>Stock overview</h2>
+                    <p>
+                        Current stock quantities for all products.
+                    </p>
+                </div>
+
+                <input
+                    id="searchInventory"
+                    class="catalog-search"
+                    type="search"
+                    placeholder="Search product or SKU"
+                    aria-label="Search inventory"
+                >
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>SKU</th>
+                            <th>Physical</th>
+                            <th>Reserved</th>
+                            <th>Available</th>
+                            <th>Minimum</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="inventoryRows">
+                        <tr>
+                            <td colspan="7">Loading inventory...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <!-- STOCK ADJUSTMENT -->
+
+        <section class="panel product-form-panel" style="margin-top:18px">
+
+            <div class="panel-heading">
+                <div>
+                    <h2>Stock adjustment</h2>
+                    <p>
+                        Record purchases, returns, damaged goods, lost stock
+                        or stock corrections.
+                    </p>
+                </div>
+            </div>
+
+            <form id="adjustmentForm" class="catalog-form">
+
+                <div class="product-fields">
+
+                    <div>
+                        <label for="adjustProduct">Select product *</label>
+                        <select id="adjustProduct" required>
+                            <option value="">Loading products...</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="adjustReason">Adjustment reason *</label>
+                        <select id="adjustReason" required>
+                            <option value="">Select reason</option>
+                            <option value="New Purchase">New Purchase</option>
+                            <option value="Customer Return">Customer Return</option>
+                            <option value="Damaged Goods">Damaged Goods</option>
+                            <option value="Lost Stock">Lost Stock</option>
+                            <option value="Stock Correction">Stock Correction</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="adjustAction">Adjustment action *</label>
+                        <select id="adjustAction" required>
+                            <option value="">Select action</option>
+                            <option value="addition">Addition</option>
+                            <option value="return">Customer return</option>
+                            <option value="deduction">Deduction</option>
+                            <option value="correction">Stock correction</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="adjustQuantity">
+                            Quantity / Difference *
+                        </label>
+                        <input
+                            id="adjustQuantity"
+                            type="number"
+                            step="1"
+                            required
+                            placeholder="Enter quantity"
+                        >
+                    </div>
+
+                    <div class="span-two">
+                        <label for="adjustNotes">Notes</label>
+                        <textarea
+                            id="adjustNotes"
+                            rows="3"
+                            maxlength="500"
+                            placeholder="Enter additional details about this stock adjustment..."
+                        ></textarea>
+                    </div>
+
+                </div>
+
+                <div
+                    id="adjustmentHelp"
+                    class="fine-print"
+                    style="margin-top:12px"
+                >
+                    Select an adjustment reason to see the quantity instructions.
+                </div>
+
+                <div class="form-actions">
+
+                    <button
+                        class="refresh-button"
+                        type="submit"
+                        id="saveAdjustment"
+                    >
+                        Record adjustment
+                    </button>
+
+                    <button
+                        class="refresh-button"
+                        type="reset"
+                        id="clearAdjustment"
+                    >
+                        Clear form
+                    </button>
+
+                </div>
+
+            </form>
+
+        </section>
+
+        <!-- STOCK MOVEMENT HISTORY -->
+
+        <section class="panel product-list-panel" style="margin-top:18px">
+
+            <div class="panel-heading">
+                <div>
+                    <h2>Stock movement history</h2>
+                    <p>
+                        Recent inventory changes, including the staff member
+                        and adjustment reason.
+                    </p>
+                </div>
+
+                <input
+                    id="searchMovements"
+                    class="catalog-search"
+                    type="search"
+                    placeholder="Search movements"
+                    aria-label="Search stock movements"
+                >
+            </div>
+
+            <div class="table-wrap">
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Product</th>
+                            <th>Movement</th>
+                            <th>Quantity changed</th>
+                            <th>Previous stock</th>
+                            <th>New stock</th>
+                            <th>Reason</th>
+                            <th>Staff member</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="movementRows">
+                        <tr>
+                            <td colspan="8">Loading movement history...</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+            </div>
+
+            <p class="fine-print">
+                The movement history displays the latest 200 recorded stock movements.
+            </p>
+
+        </section>
+
+    </section>
+
+</main>
+
+</body>
+</html>

@@ -742,6 +742,49 @@ class Handler(BaseHTTPRequestHandler):
                     "items": items
                 })
 
+            # Inventory: recent stock movement history
+            if path == "/api/admin/inventory/movements":
+                _, staff = self.current_staff()
+                if not staff:
+                    raise APIError(401, "Authentication required.")
+                if "inventory.view" not in staff.get("permissions", []):
+                    raise APIError(403, "You do not have permission to view inventory.")
+
+                with database_connection() as db:
+                    rows = db.execute("""
+                        SELECT
+                            sm.movement_id,
+                            sm.product_id,
+                            p.sku,
+                            p.product_name_en,
+                            p.product_name_am,
+                            sm.movement_type,
+                            sm.quantity_changed,
+                            sm.previous_quantity,
+                            sm.new_quantity,
+                            r.reason_name,
+                            sm.reason_notes,
+                            CASE
+                                WHEN s.staff_id IS NULL THEN 'Former staff member'
+                                ELSE TRIM(s.first_name || ' ' || s.last_name)
+                            END AS staff_name,
+                            sm.created_at
+                        FROM stock_movements sm
+                        JOIN products p ON p.product_id = sm.product_id
+                        LEFT JOIN stock_adjustment_reasons r
+                            ON r.reason_id = sm.reason_id
+                        LEFT JOIN staff s ON s.staff_id = sm.staff_id
+                        ORDER BY sm.created_at DESC, sm.movement_id DESC
+                        LIMIT 200
+                    """).fetchall()
+
+                movements = [dict(row) for row in rows]
+                return self.send_json(200, {
+                    "success": True,
+                    "count": len(movements),
+                    "movements": movements
+                })
+
             if path == "/api/admin/payments/outstanding":
                 _, staff = self.current_staff()
                 if not staff:
@@ -927,6 +970,158 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path.rstrip("/")
         try:
                        # Upload images for an existing product.
+
+            # Customer address and note creation.
+            customer_child_match = re.fullmatch(
+                r"/api/admin/customers/([0-9]+)/(addresses|notes)",
+                path
+            )
+            if customer_child_match:
+                _, staff = self.current_staff()
+                if not staff:
+                    raise APIError(401, "Authentication required.")
+                if "customers.update" not in staff.get("permissions", []):
+                    raise APIError(403, "You do not have permission to update customers.")
+
+                customer_id = as_int(customer_child_match.group(1), "customer_id", 1)
+                child_type = customer_child_match.group(2)
+                data = self.read_json()
+                staff_id = staff.get("staff_id")
+
+                if child_type == "addresses":
+                    fields = {
+                        "region": (100, True),
+                        "zone": (100, False),
+                        "town_city": (100, True),
+                        "woreda": (100, False),
+                        "kebele": (100, False),
+                        "detailed_location": (500, True),
+                        "address_label": (60, False),
+                    }
+
+                    values = {}
+                    for field, (maximum, required) in fields.items():
+                        value = str(data.get(field) or "").strip()
+                        if required and not value:
+                            raise APIError(400, field.replace("_", " ").title() + " is required.")
+                        if len(value) > maximum:
+                            raise APIError(400, field.replace("_", " ").title() + " is too long.")
+                        values[field] = value or None
+
+                    if not values["region"] or not values["town_city"] or not values["detailed_location"]:
+                        raise APIError(400, "Region, town/city, and detailed location are required.")
+
+                    is_default = data.get("is_default", False)
+                    if not isinstance(is_default, bool):
+                        raise APIError(400, "is_default must be true or false.")
+
+                    with database_transaction() as db:
+                        db.execute("BEGIN IMMEDIATE")
+
+                        customer = db.execute(
+                            "SELECT customer_id FROM customers WHERE customer_id=?",
+                            (customer_id,)
+                        ).fetchone()
+                        if not customer:
+                            raise APIError(404, "Customer not found.")
+
+                        if is_default:
+                            db.execute(
+                                "UPDATE customer_addresses SET is_default=0 WHERE customer_id=?",
+                                (customer_id,)
+                            )
+
+                        cursor = db.execute("""
+                            INSERT INTO customer_addresses (
+                                customer_id, region, zone, town_city, woreda,
+                                kebele, detailed_location, address_label, is_default
+                            )
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """, (
+                            customer_id,
+                            values["region"],
+                            values["zone"],
+                            values["town_city"],
+                            values["woreda"],
+                            values["kebele"],
+                            values["detailed_location"],
+                            values["address_label"],
+                            int(is_default)
+                        ))
+                        address_id = cursor.lastrowid
+
+                        db.execute("""
+                            INSERT INTO audit_logs (
+                                staff_id, action, module, record_id,
+                                new_values, ip_address
+                            )
+                            VALUES (?, ?, ?, ?, ?, ?)
+                        """, (
+                            staff_id,
+                            "customer_address_created",
+                            "customers",
+                            address_id,
+                            json.dumps({
+                                "customer_id": customer_id,
+                                "address_label": values["address_label"],
+                                "is_default": is_default
+                            }, ensure_ascii=False),
+                            self.request_ip()[:64]
+                        ))
+
+                    return self.send_json(201, {
+                        "success": True,
+                        "customer_id": customer_id,
+                        "address_id": address_id
+                    })
+
+                note_text = str(data.get("note_text") or "").strip()
+                if not note_text:
+                    raise APIError(400, "Note text is required.")
+                if len(note_text) > 2000:
+                    raise APIError(400, "Note text cannot exceed 2000 characters.")
+
+                with database_transaction() as db:
+                    db.execute("BEGIN IMMEDIATE")
+
+                    customer = db.execute(
+                        "SELECT customer_id FROM customers WHERE customer_id=?",
+                        (customer_id,)
+                    ).fetchone()
+                    if not customer:
+                        raise APIError(404, "Customer not found.")
+
+                    cursor = db.execute("""
+                        INSERT INTO customer_notes (customer_id, staff_id, note_text)
+                        VALUES (?, ?, ?)
+                    """, (customer_id, staff_id, note_text))
+                    note_id = cursor.lastrowid
+
+                    db.execute("""
+                        INSERT INTO audit_logs (
+                            staff_id, action, module, record_id,
+                            new_values, ip_address
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?)
+                    """, (
+                        staff_id,
+                        "customer_note_created",
+                        "customers",
+                        note_id,
+                        json.dumps({
+                            "customer_id": customer_id,
+                            "note_id": note_id,
+                            "note_length": len(note_text)
+                        }),
+                        self.request_ip()[:64]
+                    ))
+
+                return self.send_json(201, {
+                    "success": True,
+                    "customer_id": customer_id,
+                    "note_id": note_id
+                })
+
             upload_match = re.fullmatch(
                 r"/api/admin/catalog/products/([0-9]+)/images",
                 path
@@ -1029,6 +1224,149 @@ class Handler(BaseHTTPRequestHandler):
                     "items": [dict(row) for row in rows]
                 })
 
+            if path.startswith("/api/admin/orders/") and path.endswith("/status"):
+                _, staff = self.current_staff()
+                if not staff:
+                    raise APIError(401, "Authentication required.")
+                if "orders.update" not in staff.get("permissions", []):
+                    raise APIError(403, "You do not have permission to update orders.")
+
+                parts = path.strip("/").split("/")
+                if len(parts) != 5 or parts[:3] != ["api", "admin", "orders"] or parts[4] != "status":
+                    raise APIError(404, "Order status endpoint not found.")
+
+                order_id = as_int(parts[3], "order_id", 1)
+                data = self.read_json()
+                new_status = str(data.get("order_status", "")).strip()
+
+                allowed_transitions = {
+                    "pending": ("confirmed", "cancelled"),
+                    "confirmed": ("processing", "cancelled"),
+                    "processing": ("ready_for_pickup", "cancelled"),
+                    "ready_for_pickup": ("completed", "cancelled"),
+                }
+
+                if new_status not in (
+                    "confirmed", "processing", "ready_for_pickup",
+                    "completed", "cancelled"
+                ):
+                    raise APIError(400, "Invalid order status.")
+
+                with database_transaction() as db:
+                    order = db.execute("""
+                        SELECT order_id, order_reference, order_status,
+                               fulfilment_method, grand_total
+                        FROM orders WHERE order_id=?
+                    """, (order_id,)).fetchone()
+
+                    if not order:
+                        raise APIError(404, "Order not found.")
+
+                    old_status = order["order_status"]
+                    if new_status not in allowed_transitions.get(old_status, ()):
+                        raise APIError(
+                            409,
+                            "This order cannot move from " + old_status +
+                            " to " + new_status + "."
+                        )
+
+                    if new_status in ("ready_for_pickup", "completed"):
+                        if order["fulfilment_method"] != "pickup":
+                            raise APIError(400, "This action is currently available for pickup orders only.")
+
+                    items = db.execute("""
+                        SELECT order_item_id, product_id, quantity,
+                               product_name_snapshot
+                        FROM order_items WHERE order_id=?
+                        ORDER BY order_item_id
+                    """, (order_id,)).fetchall()
+
+                    if not items:
+                        raise APIError(409, "This order has no items.")
+
+                    if new_status == "cancelled":
+                        for item in items:
+                            changed = db.execute("""
+                                UPDATE inventory
+                                SET quantity_reserved=quantity_reserved-?,
+                                    updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                                WHERE product_id=? AND quantity_reserved>=?
+                            """, (
+                                item["quantity"], item["product_id"], item["quantity"]
+                            ))
+                            if changed.rowcount != 1:
+                                raise APIError(409, "Unable to safely release reserved stock.")
+
+                    if new_status == "completed":
+                        for item in items:
+                            inventory = db.execute("""
+                                SELECT quantity_on_hand, quantity_reserved
+                                FROM inventory WHERE product_id=?
+                            """, (item["product_id"],)).fetchone()
+
+                            if not inventory or inventory["quantity_reserved"] < item["quantity"] or inventory["quantity_on_hand"] < item["quantity"]:
+                                raise APIError(409, "Reserved stock is insufficient to complete this order.")
+
+                            previous = inventory["quantity_on_hand"]
+                            updated = db.execute("""
+                                UPDATE inventory
+                                SET quantity_on_hand=quantity_on_hand-?,
+                                    quantity_reserved=quantity_reserved-?,
+                                    updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                                WHERE product_id=?
+                                  AND quantity_on_hand>=?
+                                  AND quantity_reserved>=?
+                            """, (
+                                item["quantity"], item["quantity"], item["product_id"],
+                                item["quantity"], item["quantity"]
+                            ))
+
+                            if updated.rowcount != 1:
+                                raise APIError(409, "Stock changed. Please try again.")
+
+                            db.execute("""
+                                INSERT INTO stock_movements
+                                (product_id, order_item_id, staff_id, movement_type,
+                                 quantity_changed, previous_quantity, new_quantity, reason_notes)
+                                VALUES (?, ?, ?, 'deduction', ?, ?, ?, ?)
+                            """, (
+                                item["product_id"], item["order_item_id"],
+                                staff["staff_id"], -item["quantity"], previous,
+                                previous - item["quantity"],
+                                "Pickup order " + order["order_reference"] + " completed"
+                            ))
+
+                    updated_order = db.execute("""
+                        UPDATE orders
+                        SET order_status=?,
+                            updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                        WHERE order_id=? AND order_status=?
+                    """, (new_status, order_id, old_status))
+
+                    if updated_order.rowcount != 1:
+                        raise APIError(409, "Order status changed. Refresh and try again.")
+
+                    db.execute("""
+                        INSERT INTO audit_logs
+                        (staff_id, action, module, record_id, old_values, new_values, ip_address)
+                        VALUES (?, ?, 'orders', ?, ?, ?, ?)
+                    """, (
+                        staff["staff_id"],
+                        "order_status_updated",
+                        order_id,
+                        json.dumps({"order_status": old_status}),
+                        json.dumps({"order_status": new_status}),
+                        self.request_ip()
+                    ))
+
+                return self.send_json(200, {
+                    "success": True,
+                    "order_id": order_id,
+                    "order_reference": order["order_reference"],
+                    "old_status": old_status,
+                    "order_status": new_status
+                })
+
             # Create a new product.
             if path == "/api/admin/catalog/products":
                 staff=self.require_admin()
@@ -1100,6 +1438,467 @@ class Handler(BaseHTTPRequestHandler):
                     cur = db.execute("INSERT INTO brands (brand_name,description,is_active) VALUES (?,?,1)", (name,description))
                     new_id = cur.lastrowid
                 return self.send_json(201, {"success":True,"brand_id":new_id})
+            # Record a full or partial payment against an order.
+            if path == "/api/admin/payments":
+                _, staff = self.current_staff()
+                if not staff:
+                    raise APIError(401, "Authentication required.")
+                if "payments.record" not in staff.get("permissions", []):
+                    raise APIError(403, "You do not have permission to record payments.")
+
+                data = self.read_json()
+                order_id = as_int(data.get("order_id"), "order_id", 1)
+                amount = as_int(data.get("amount_minor_units"), "amount_minor_units", 1)
+                method = str(data.get("payment_method", "")).strip()
+                raw_reference = data.get("transaction_reference")
+                reference = str(raw_reference).strip() if raw_reference is not None else ""
+
+                if method not in ("bank_transfer", "mobile_banking", "cash", "other"):
+                    raise APIError(400, "Invalid payment method.")
+                if len(reference) > 100:
+                    raise APIError(400, "Transaction reference is too long.")
+
+                with database_transaction() as db:
+                    db.execute("BEGIN IMMEDIATE")
+
+                    order = db.execute("""
+                        SELECT order_id, order_reference, order_status, grand_total
+                        FROM orders
+                        WHERE order_id=?
+                    """, (order_id,)).fetchone()
+
+                    if not order:
+                        raise APIError(404, "Order not found.")
+                    if order["order_status"] == "cancelled":
+                        raise APIError(409, "Payments cannot be recorded for a cancelled order.")
+
+                    totals = db.execute("""
+                        SELECT COALESCE(SUM(amount), 0) AS recorded_amount
+                        FROM payments
+                        WHERE order_id=?
+                          AND payment_status IN ('pending', 'verified')
+                    """, (order_id,)).fetchone()
+
+                    remaining = order["grand_total"] - totals["recorded_amount"]
+                    if remaining <= 0:
+                        raise APIError(409, "This order has no remaining balance.")
+                    if amount > remaining:
+                        raise APIError(400, "Payment exceeds the remaining order balance.")
+
+                    cursor = db.execute("""
+                        INSERT INTO payments
+                            (order_id, amount, payment_method,
+                             transaction_reference, payment_status)
+                        VALUES (?, ?, ?, ?, 'pending')
+                    """, (order_id, amount, method, reference or None))
+
+                    payment_id = cursor.lastrowid
+
+                    db.execute("""
+                        INSERT INTO payment_verification_history
+                            (payment_id, staff_id, previous_status, new_status, notes)
+                        VALUES (?, ?, NULL, 'pending', 'Payment recorded.')
+                    """, (payment_id, staff["staff_id"]))
+
+                    db.execute("""
+                        INSERT INTO audit_logs
+                            (staff_id, action, module, record_id,
+                             old_values, new_values, ip_address)
+                        VALUES (?, 'payment_recorded', 'payments', ?, NULL, ?, ?)
+                    """, (
+                        staff["staff_id"],
+                        payment_id,
+                        json.dumps({
+                            "order_id": order_id,
+                            "amount_minor_units": amount,
+                            "payment_method": method,
+                            "payment_status": "pending"
+                        }),
+                        self.request_ip()
+                    ))
+
+                return self.send_json(201, {
+                    "success": True,
+                    "payment_id": payment_id,
+                    "order_reference": order["order_reference"],
+                    "amount_minor_units": amount,
+                    "payment_status": "pending"
+                })
+
+            # Verify or reject a pending payment.
+            if path.startswith("/api/admin/payments/") and path.endswith("/verify"):
+                _, staff = self.current_staff()
+                if not staff:
+                    raise APIError(401, "Authentication required.")
+                if "payments.verify" not in staff.get("permissions", []):
+                    raise APIError(403, "You do not have permission to verify payments.")
+
+                parts = path.strip("/").split("/")
+                if len(parts) != 5 or parts[:3] != ["api", "admin", "payments"] or parts[4] != "verify":
+                    raise APIError(404, "Payment verification endpoint not found.")
+
+                payment_id = as_int(parts[3], "payment_id", 1)
+                data = self.read_json()
+                new_status = str(data.get("payment_status", "")).strip()
+                notes = str(data.get("notes", "")).strip()
+
+                if new_status not in ("verified", "rejected"):
+                    raise APIError(400, "Choose verified or rejected.")
+                if len(notes) > 500:
+                    raise APIError(400, "Verification notes are too long.")
+
+                with database_transaction() as db:
+                    db.execute("BEGIN IMMEDIATE")
+
+                    payment = db.execute("""
+                        SELECT p.payment_id, p.order_id, p.amount, p.payment_status,
+                               o.order_reference, o.grand_total
+                        FROM payments p
+                        JOIN orders o ON o.order_id=p.order_id
+                        WHERE p.payment_id=?
+                    """, (payment_id,)).fetchone()
+
+                    if not payment:
+                        raise APIError(404, "Payment not found.")
+                    if payment["payment_status"] != "pending":
+                        raise APIError(409, "Only pending payments can be verified or rejected.")
+
+                    if new_status == "verified":
+                        totals = db.execute("""
+                            SELECT COALESCE(SUM(amount), 0) AS verified_amount
+                            FROM payments
+                            WHERE order_id=? AND payment_status='verified'
+                        """, (payment["order_id"],)).fetchone()
+
+                        if totals["verified_amount"] + payment["amount"] > payment["grand_total"]:
+                            raise APIError(409, "Verified payments would exceed the order total.")
+
+                    updated = db.execute("""
+                        UPDATE payments
+                        SET payment_status=?,
+                            verified_by=?,
+                            verified_at=CASE
+                                WHEN ?='verified'
+                                THEN strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                                ELSE NULL
+                            END,
+                            verification_notes=?
+                        WHERE payment_id=? AND payment_status='pending'
+                    """, (
+                        new_status,
+                        staff["staff_id"] if new_status == "verified" else None,
+                        new_status,
+                        notes or None,
+                        payment_id
+                    ))
+
+                    if updated.rowcount != 1:
+                        raise APIError(409, "Payment status changed. Refresh and try again.")
+
+                    db.execute("""
+                        INSERT INTO payment_verification_history
+                            (payment_id, staff_id, previous_status, new_status, notes)
+                        VALUES (?, ?, 'pending', ?, ?)
+                    """, (payment_id, staff["staff_id"], new_status, notes or None))
+
+                    db.execute("""
+                        INSERT INTO audit_logs
+                            (staff_id, action, module, record_id,
+                             old_values, new_values, ip_address)
+                        VALUES (?, 'payment_status_updated', 'payments', ?, ?, ?, ?)
+                    """, (
+                        staff["staff_id"],
+                        payment_id,
+                        json.dumps({"payment_status": "pending"}),
+                        json.dumps({"payment_status": new_status, "notes": notes}),
+                        self.request_ip()
+                    ))
+
+                return self.send_json(200, {
+                    "success": True,
+                    "payment_id": payment_id,
+                    "order_reference": payment["order_reference"],
+                    "old_status": "pending",
+                    "payment_status": new_status
+                })
+
+            # Record an inventory adjustment with an auditable stock movement.
+            if path == "/api/admin/inventory/adjustments":
+                _, staff = self.current_staff()
+                if not staff:
+                    raise APIError(401, "Authentication required.")
+                if "inventory.adjust" not in staff.get("permissions", []):
+                    raise APIError(403, "You do not have permission to adjust inventory.")
+
+                data = self.read_json()
+                product_id = as_int(data.get("product_id"), "product_id", 1)
+                reason = str(data.get("reason", "")).strip()
+                action = str(data.get("action", "")).strip()
+                notes = str(data.get("notes", "")).strip()
+
+                allowed_reasons = {
+                    "New Purchase", "Customer Return", "Damaged Goods",
+                    "Lost Stock", "Stock Correction", "Other"
+                }
+                allowed_actions = {"addition", "deduction", "correction", "return"}
+
+                if reason not in allowed_reasons:
+                    raise APIError(400, "Choose a valid stock adjustment reason.")
+                if action not in allowed_actions:
+                    raise APIError(400, "Choose a valid stock adjustment action.")
+                if len(notes) > 500:
+                    raise APIError(400, "Notes must be 500 characters or fewer.")
+                if reason == "Other" and not notes:
+                    raise APIError(400, "Please explain the reason in the notes.")
+
+                if reason == "New Purchase" and action != "addition":
+                    raise APIError(400, "A new purchase must increase stock.")
+                if reason == "Customer Return" and action != "return":
+                    raise APIError(400, "A customer return must use the return action.")
+                if reason in ("Damaged Goods", "Lost Stock") and action != "deduction":
+                    raise APIError(400, "Damaged or lost goods must decrease stock.")
+                if reason == "Stock Correction" and action != "correction":
+                    raise APIError(400, "A stock correction must use the correction action.")
+
+                if action == "correction":
+                    try:
+                        delta = int(data.get("quantity"))
+                    except (TypeError, ValueError):
+                        raise APIError(400, "Correction quantity must be a whole number.")
+                    if delta == 0 or abs(delta) > 100000000:
+                        raise APIError(400, "Correction quantity must be non-zero and within the allowed limit.")
+                else:
+                    quantity = as_int(data.get("quantity"), "quantity", 1, 100000000)
+                    delta = -quantity if action == "deduction" else quantity
+
+                movement_type = action
+
+                with database_transaction() as db:
+                    db.execute("BEGIN IMMEDIATE")
+
+                    product = db.execute(
+                        "SELECT product_id FROM products WHERE product_id=?",
+                        (product_id,)
+                    ).fetchone()
+                    if not product:
+                        raise APIError(404, "Product not found.")
+
+                    inventory = db.execute(
+                        """SELECT quantity_on_hand, quantity_reserved
+                           FROM inventory WHERE product_id=?""",
+                        (product_id,)
+                    ).fetchone()
+                    if not inventory:
+                        raise APIError(404, "Inventory record not found for this product.")
+
+                    previous = inventory["quantity_on_hand"]
+                    reserved = inventory["quantity_reserved"]
+                    new_quantity = previous + delta
+
+                    if new_quantity < 0:
+                        raise APIError(400, "This adjustment would make physical stock negative.")
+                    if new_quantity < reserved:
+                        raise APIError(400, "Stock cannot be reduced below the quantity reserved for orders.")
+
+                    db.execute(
+                        """INSERT INTO stock_adjustment_reasons (reason_name, is_active)
+                           VALUES (?, 1)
+                           ON CONFLICT(reason_name) DO UPDATE SET is_active=1""",
+                        (reason,)
+                    )
+                    reason_row = db.execute(
+                        "SELECT reason_id FROM stock_adjustment_reasons WHERE reason_name=?",
+                        (reason,)
+                    ).fetchone()
+
+                    db.execute(
+                        """UPDATE inventory
+                           SET quantity_on_hand=?,
+                               updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                           WHERE product_id=?""",
+                        (new_quantity, product_id)
+                    )
+
+                    cursor = db.execute(
+                        """INSERT INTO stock_movements
+                           (product_id, staff_id, reason_id, movement_type,
+                            quantity_changed, previous_quantity, new_quantity, reason_notes)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (
+                            product_id, staff.get("staff_id"), reason_row["reason_id"],
+                            movement_type, delta, previous, new_quantity, notes or None
+                        )
+                    )
+                    movement_id = cursor.lastrowid
+
+                return self.send_json(201, {
+                    "success": True,
+                    "movement_id": movement_id,
+                    "product_id": product_id,
+                    "movement_type": movement_type,
+                    "quantity_changed": delta,
+                    "previous_quantity": previous,
+                    "new_quantity": new_quantity
+                })
+
+            if path == "/api/orders":
+                data = self.read_json()
+                customer = data.get("customer")
+                items = data.get("items")
+
+                if not isinstance(customer, dict):
+                    raise APIError(400, "Customer details are required.")
+                if not isinstance(items, list) or not items or len(items) > 30:
+                    raise APIError(400, "Provide between 1 and 30 order items.")
+
+                first_name = str(customer.get("first_name", "")).strip()
+                last_name = str(customer.get("last_name", "")).strip()
+                phone = str(customer.get("phone", "")).strip()
+                email = str(customer.get("email", "")).strip() or None
+                language = str(customer.get("preferred_language", "en")).strip()
+
+                if not first_name or len(first_name) > 100:
+                    raise APIError(400, "First name is required (maximum 100 characters).")
+                if len(last_name) > 100:
+                    raise APIError(400, "Last name is too long.")
+                if len(phone) < 7 or len(phone) > 30:
+                    raise APIError(400, "Enter a valid phone number.")
+                if email is not None and (len(email) > 254 or "@" not in email):
+                    raise APIError(400, "Enter a valid email address.")
+                if language not in ("en", "am"):
+                    raise APIError(400, "Language must be en or am.")
+
+                fulfilment = str(data.get("fulfilment_method", "pickup")).strip()
+                if fulfilment != "pickup":
+                    raise APIError(400, "Delivery checkout is not available yet. Please choose pickup.")
+
+                notes = str(data.get("customer_notes", "")).strip() or None
+                if notes and len(notes) > 1000:
+                    raise APIError(400, "Order notes must be no more than 1000 characters.")
+
+                quantities = {}
+                for item in items:
+                    if not isinstance(item, dict):
+                        raise APIError(400, "Invalid order item.")
+                    pid = as_int(item.get("product_id"), "product_id", 1)
+                    qty = as_int(item.get("quantity"), "quantity", 1, 100000)
+                    quantities[pid] = quantities.get(pid, 0) + qty
+
+                order_reference = (
+                    "GIZE-" + datetime.now().strftime("%Y%m%d") +
+                    "-" + secrets.token_hex(4).upper()
+                )
+                full_name = (first_name + " " + last_name).strip()
+
+                with database_transaction() as db:
+                    existing = db.execute(
+                        "SELECT customer_id FROM customers WHERE phone=? ORDER BY customer_id DESC LIMIT 1",
+                        (phone,)
+                    ).fetchone()
+
+                    if existing:
+                        customer_id = existing["customer_id"]
+                        db.execute(
+                            """UPDATE customers
+                               SET first_name=?, last_name=?, email=?, preferred_language=?,
+                                   updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                               WHERE customer_id=?""",
+                            (first_name, last_name or None, email, language, customer_id)
+                        )
+                    else:
+                        cur = db.execute(
+                            """INSERT INTO customers
+                               (first_name,last_name,phone,email,preferred_language)
+                               VALUES (?,?,?,?,?)""",
+                            (first_name, last_name or None, phone, email, language)
+                        )
+                        customer_id = cur.lastrowid
+
+                    verified_items = []
+                    subtotal = 0
+
+                    for pid, qty in quantities.items():
+                        product = db.execute(
+                            """SELECT p.product_id, p.product_name_en, p.model_number,
+                                      p.selling_price, i.quantity_on_hand, i.quantity_reserved
+                               FROM products p
+                               JOIN inventory i ON i.product_id=p.product_id
+                               WHERE p.product_id=? AND p.is_active=1""",
+                            (pid,)
+                        ).fetchone()
+
+                        if not product:
+                            raise APIError(400, "A selected product is unavailable.")
+
+                        available = product["quantity_on_hand"] - product["quantity_reserved"]
+                        if available < qty:
+                            raise APIError(
+                                409,
+                                "Insufficient stock for " + product["product_name_en"] +
+                                ". Available quantity: " + str(available)
+                            )
+
+                        price = product["selling_price"]
+                        if price <= 0:
+                            raise APIError(400, "A selected product has an invalid price.")
+
+                        updated = db.execute(
+                            """UPDATE inventory
+                               SET quantity_reserved=quantity_reserved+?,
+                                   updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                               WHERE product_id=?
+                                 AND quantity_on_hand-quantity_reserved>=?""",
+                            (qty, pid, qty)
+                        )
+
+                        if updated.rowcount != 1:
+                            raise APIError(409, "Stock changed. Please review your cart and try again.")
+
+                        line_total = price * qty
+                        subtotal += line_total
+                        verified_items.append({
+                            "product_id": pid,
+                            "name": product["product_name_en"],
+                            "model": product["model_number"],
+                            "quantity": qty,
+                            "price": price,
+                            "line_total": line_total
+                        })
+
+                    cur = db.execute(
+                        """INSERT INTO orders
+                           (order_reference,customer_id,order_status,fulfilment_method,
+                            subtotal,discount_total,delivery_fee,grand_total,
+                            customer_name_snapshot,customer_phone_snapshot,
+                            customer_language,customer_notes)
+                           VALUES (?,?,'pending','pickup',?,0,0,?,?,?, ?,?)""",
+                        (order_reference, customer_id, subtotal, subtotal,
+                         full_name, phone, language, notes)
+                    )
+                    order_id = cur.lastrowid
+
+                    for item in verified_items:
+                        db.execute(
+                            """INSERT INTO order_items
+                               (order_id,product_id,product_name_snapshot,model_snapshot,
+                                quantity,unit_price,discount_amount,line_total)
+                               VALUES (?,?,?,?,?,?,0,?)""",
+                            (order_id, item["product_id"], item["name"], item["model"],
+                             item["quantity"], item["price"], item["line_total"])
+                        )
+
+                return self.send_json(201, {
+                    "success": True,
+                    "message": "Pickup order created successfully.",
+                    "order_id": order_id,
+                    "order_reference": order_reference,
+                    "order_status": "pending",
+                    "fulfilment_method": "pickup",
+                    "currency": "ETB",
+                    "subtotal_minor_units": subtotal,
+                    "grand_total_minor_units": subtotal,
+                    "items": verified_items
+                })
             if path == "/api/admin/login":
                 data = self.read_json()
                 result, status = authenticate(data.get("username"), data.get("password"),
@@ -1167,7 +1966,9 @@ class Handler(BaseHTTPRequestHandler):
 
                 with database_transaction() as db:
                     existing = db.execute(
-                        "SELECT customer_id FROM customers WHERE customer_id=?",
+                        """SELECT customer_id, first_name, last_name, phone, email,
+                                  preferred_language, customer_status
+                           FROM customers WHERE customer_id=?""",
                         (customer_id,)
                     ).fetchone()
                     if not existing:
@@ -1180,6 +1981,27 @@ class Handler(BaseHTTPRequestHandler):
                     if duplicate:
                         raise APIError(409, "That phone number is already used by another customer.")
 
+                    old_profile = {
+                        "first_name": existing["first_name"] or "",
+                        "last_name": existing["last_name"] or "",
+                        "phone": existing["phone"] or "",
+                        "email": existing["email"] or "",
+                        "preferred_language": existing["preferred_language"] or "",
+                        "customer_status": existing["customer_status"] or "",
+                    }
+                    new_profile = {
+                        "first_name": first_name,
+                        "last_name": last_name,
+                        "phone": phone,
+                        "email": email or "",
+                        "preferred_language": language,
+                        "customer_status": status,
+                    }
+                    changed_fields = [
+                        field for field in old_profile
+                        if old_profile[field] != new_profile[field]
+                    ]
+
                     db.execute("""
                         UPDATE customers
                         SET first_name=?, last_name=?, phone=?, email=?,
@@ -1190,6 +2012,24 @@ class Handler(BaseHTTPRequestHandler):
                         first_name, last_name or None, phone, email,
                         language, status, customer_id
                     ))
+
+                    if changed_fields:
+                        db.execute("""
+                            INSERT INTO audit_logs (
+                                staff_id, action, module, record_id,
+                                new_values, ip_address
+                            )
+                            VALUES (?, ?, ?, ?, ?, ?)
+                        """, (
+                            staff.get("staff_id"),
+                            "customer_profile_updated",
+                            "customers",
+                            customer_id,
+                            json.dumps({
+                                "changed_fields": changed_fields
+                            }),
+                            self.request_ip()[:64]
+                        ))
 
                 return self.send_json(200, {"success": True})
 
@@ -1301,6 +2141,63 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path.rstrip("/")
 
         try:
+
+            # Permanently delete a customer note while retaining an audit event.
+            customer_note_delete = re.fullmatch(
+                r"/api/admin/customers/([0-9]+)/notes/([0-9]+)",
+                path
+            )
+            if customer_note_delete:
+                _, staff = self.current_staff()
+                if not staff:
+                    raise APIError(401, "Authentication required.")
+                if "customers.update" not in staff.get("permissions", []):
+                    raise APIError(403, "You do not have permission to delete customer notes.")
+
+                customer_id = as_int(customer_note_delete.group(1), "customer_id", 1)
+                note_id = as_int(customer_note_delete.group(2), "note_id", 1)
+
+                with database_transaction() as db:
+                    db.execute("BEGIN IMMEDIATE")
+
+                    note = db.execute("""
+                        SELECT note_id, customer_id
+                        FROM customer_notes
+                        WHERE note_id=? AND customer_id=?
+                    """, (note_id, customer_id)).fetchone()
+
+                    if not note:
+                        raise APIError(404, "Customer note not found.")
+
+                    db.execute(
+                        "DELETE FROM customer_notes WHERE note_id=? AND customer_id=?",
+                        (note_id, customer_id)
+                    )
+
+                    db.execute("""
+                        INSERT INTO audit_logs (
+                            staff_id, action, module, record_id,
+                            old_values, ip_address
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?)
+                    """, (
+                        staff.get("staff_id"),
+                        "customer_note_deleted",
+                        "customers",
+                        note_id,
+                        json.dumps({
+                            "customer_id": customer_id,
+                            "note_id": note_id
+                        }),
+                        self.request_ip()[:64]
+                    ))
+
+                return self.send_json(200, {
+                    "success": True,
+                    "customer_id": customer_id,
+                    "note_id": note_id
+                })
+
             match = re.fullmatch(
                 r"/api/admin/catalog/products/([0-9]+)/images/([0-9]+)",
                 path

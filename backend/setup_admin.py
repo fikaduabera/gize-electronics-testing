@@ -34,6 +34,7 @@ PERMISSIONS = [
     ("orders.view", "View orders", "orders"),
     ("orders.update", "Update orders", "orders"),
     ("payments.view", "View payments", "payments"),
+    ("payments.record", "Record payments", "payments"),
     ("payments.verify", "Verify payments", "payments"),
     ("customers.view", "View customers", "customers"),
     ("customers.update", "Update customers", "customers"),
@@ -61,7 +62,8 @@ ROLE_PERMISSION_CODES = {
     },
     "Sales Employee": {
         "dashboard.view", "products.view", "orders.view", "orders.update",
-        "payments.view", "payments.verify", "customers.view", "customers.update",
+        "payments.view", "payments.record", "payments.verify",
+        "customers.view", "customers.update",
         "reports.view",
     },
     "Inventory Employee": {
